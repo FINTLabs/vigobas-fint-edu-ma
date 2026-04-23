@@ -3141,51 +3141,44 @@ namespace VigoBAS.FINT.Edu
         {
             var grepCodeDict = new Dictionary<string, Grepkode>();
 
-            foreach (var grepType in grepTypes)
+            foreach (string grepType in grepTypes)
             {
-                var grepUrl = grepBaseDataUrl + grepType;
+                Uri grepUrl = new Uri(grepBaseDataUrl + grepType);
+                string grepResponse = String.Empty;
+                int dataRetrievalStatus;
+
+                string fileName = "grepcodes_" + grepType;
+                string filePath = GetFilePathLocalCache(fileName);
                 try
                 {
                     Logger.Log.InfoFormat("Trying to get grepcodes from {0}", grepUrl);
-                    var grepResponse = grepHttpClient.GetStringAsync(grepUrl).Result;
+                    grepResponse = grepHttpClient.GetStringAsync(grepUrl).Result;
 
-                    var grepCodeList = JsonConvert.DeserializeObject<List<Grepkode>>(grepResponse);
-
-                    foreach (var grepkode in grepCodeList)
-                    {
-                        var uri = grepkode.Uri;
-                        grepCodeDict.Add(uri, grepkode);
-                        //Logger.Log.DebugFormat("Uri:{0}, grepkode: {1}", uri, grepkode.Kode);
-                    }
+                    Logger.Log.InfoFormat("Writing response to file {0}", filePath);
+                    WriteDataToFile(filePath, JObject.Parse(grepResponse));
                 }
-                catch (AggregateException aggregateEx)
+                catch (HttpRequestException ex)
                 {
-                    aggregateEx.Handle(e =>
-                    {
-                        if (e is HttpRequestException ex)
-                        {
-                            var message = ex?.Message;
-                            var exceptionType = ex?.GetType().ToString();
-                            var innerexception = ex?.InnerException?.Message;
-                            var errorMessage = $"Getting grepcodes from {grepUrl} failed with error type {exceptionType}. Message: {message}, Inner exception: {innerexception}";
-                            Logger.Log.ErrorFormat(errorMessage);
-                            Logger.Log.ErrorFormat("Import is aborted");
-                            throw new GrepCodeDownloadException(errorMessage);
-                        }
-                        return false;
-                    });
+                    (grepResponse, dataRetrievalStatus) = HandleRequestError(grepUrl, ex, filePath);
+                }
+                catch (WebException ex)
+                {
+                    (grepResponse, dataRetrievalStatus) = HandleRequestError(grepUrl, ex, filePath);
                 }
                 catch (Exception ex)
                 {
-                    var message = ex?.Message;
-                    var exceptionType = ex?.GetType().ToString();
-                    var innerexception = ex?.InnerException?.Message;
-                    var errorMessage = $"Getting grepcodes from {grepUrl} failed with error type {exceptionType}. Message: {message}, Inner exception: {innerexception}";
-                    Logger.Log.ErrorFormat(errorMessage);
-                    Logger.Log.ErrorFormat("Import is aborted");
-                    throw new GrepCodeDownloadException(errorMessage);
+                    (grepResponse, dataRetrievalStatus) = HandleRequestError(grepUrl, ex, filePath);
+                }
+                var grepCodeList = JsonConvert.DeserializeObject<List<Grepkode>>(grepResponse);
+
+                foreach (var grepkode in grepCodeList)
+                {
+                    var uri = grepkode.Uri;
+                    grepCodeDict.Add(uri, grepkode);
+                    //Logger.Log.DebugFormat("Uri:{0}, grepkode: {1}", uri, grepkode.Kode);
                 }
             }
+
             return grepCodeDict;
         }
 
@@ -3430,19 +3423,18 @@ namespace VigoBAS.FINT.Edu
 
         static private async Task<(HalJsonParseResult, int)> ProcessURLAsync(string uriPath, string felleskomponentUri, IHalHttpClient client, bool useLocalCache, bool abortIfDownloadError)
         {
-            HalJsonParseResult result = null;
+            string stringResponse = string.Empty;
             int dataRetrievalStatus = 0;
 
-            string jsonFolder = MAUtils.MAFolder;
             string fileName = uriPath.Substring(1).Replace('/', '_');
-            string filePath = jsonFolder + "\\" + fileName + ".json";
+            string filePath = GetFilePathLocalCache( fileName);
 
             if (useLocalCache)
             {
                 if (File.Exists(filePath))
                 {
                     Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                    result = GetDataFromFile(filePath);
+                    stringResponse = GetDataFromFile(filePath);
                 }
                 else
                 {
@@ -3462,20 +3454,21 @@ namespace VigoBAS.FINT.Edu
                     //string response = await client.HttpClient.GetStringAsync(sizeUri);
                     //var totalItems = JsonConvert.DeserializeObject<CacheSize>(response).Size;
 
-                    var httpResponse = await client.HttpClient.GetStringAsync(uri);
+                    //var httpResponse = 
+                    stringResponse = await client.HttpClient.GetStringAsync(uri);
 
-                    Logger.Log.Info($"Data from {uri} returned. Parsing json response");
-                    var halJsonParser = new HalJsonParser();
-                    result = halJsonParser.Parse(httpResponse);
+                    Logger.Log.Info($"Data from {uri} returned");
+                    //var halJsonParser = new HalJsonParser();
+                    //result = halJsonParser.Parse(httpResponse);
 
-                    var totalItems = GetTotalItems(result.StateValues);
+                    var totalItems = GetTotalItems(stringResponse);
 
                     //Logger.Log.InfoFormat("Data from {0} returned with {1} items", uri.ToString(), totalItems.ToString());
 
                     if (totalItems > 0)
                     {
                         Logger.Log.InfoFormat("Writing response to file {0}", filePath);
-                        var httpResponseAsJson = JObject.Parse(httpResponse);
+                        var httpResponseAsJson = JObject.Parse(stringResponse);
 
                         WriteDataToFile(filePath, httpResponseAsJson);
 
@@ -3487,8 +3480,8 @@ namespace VigoBAS.FINT.Edu
                         if (File.Exists(filePath))
                         {
                             Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                            result = GetDataFromFile(filePath);
-                            if (result != null)
+                            stringResponse = GetDataFromFile(filePath);
+                            if (stringResponse != null)
                             {                                
                                 Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
                             }
@@ -3508,29 +3501,33 @@ namespace VigoBAS.FINT.Edu
 
                 catch (HalHttpRequestException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);                    
+                    (stringResponse, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);                    
                 }
                 catch (HttpRequestException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
+                    (stringResponse, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
                 }
                 catch (TaskCanceledException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
+                    (stringResponse, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
                 }
                 catch (WebException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
+                    (stringResponse, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
                 }
             }
+            var halJsonParser = new HalJsonParser();
+            HalJsonParseResult result = halJsonParser.Parse(stringResponse);
             return (result, dataRetrievalStatus);
         }
 
-        private static int GetTotalItems(IEnumerable<IStateValue> stateValues)
+        private static int GetTotalItems(string httpResponse)
         {
             int totalItems = 0;
+            var halJsonParser = new HalJsonParser();
+            var result = halJsonParser.Parse(httpResponse);
 
-            foreach(IStateValue stateValue in stateValues)
+            foreach (IStateValue stateValue in result.StateValues)
             {
                 if (stateValue.Name == "total_items")
                 {
@@ -3540,9 +3537,9 @@ namespace VigoBAS.FINT.Edu
             return totalItems;
         }
 
-        private static (HalJsonParseResult, int) HandleRequestError(Uri uri, Exception ex, string filePath, bool abortIfDownloadError)
+        private static (string, int) HandleRequestError(Uri uri, Exception ex, string filePath)
         {
-            HalJsonParseResult result;
+            string result;
             int readResult;
             
             var message = ex?.Message;
@@ -3568,16 +3565,11 @@ namespace VigoBAS.FINT.Edu
 
         }
 
-        private static HalJsonParseResult GetDataFromFile(string filePath)
+        private static string GetFilePathLocalCache (string fileName)
         {
-            HalJsonParseResult result;
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                result = halJsonParser.Parse(resourceJson);
-            }
-            return result;
+            string jsonFolder = MAUtils.MAFolder;
+            string filePath = jsonFolder + "\\" + fileName + ".json";
+            return filePath;
         }
 
         private static void WriteDataToFile(string filePath, object dataObject)
@@ -3587,6 +3579,17 @@ namespace VigoBAS.FINT.Edu
                 JsonSerializer serializer = new JsonSerializer();
                 serializer.Serialize(file, dataObject);
             }
+        }
+
+        private static string GetDataFromFile(string filePath)
+        {
+            string result;
+
+            using (StreamReader reader = new StreamReader(filePath))
+            {
+                result = reader.ReadToEnd();
+            }
+            return result;
         }
 
         private void GetDataFromFile(string filePath, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
