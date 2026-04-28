@@ -3147,7 +3147,7 @@ namespace VigoBAS.FINT.Edu
                 string grepResponse = String.Empty;
                 int dataRetrievalStatus;
 
-                string fileName = "grepcodes_" + grepType;
+                string fileName = "grepkoder_" + grepType;
                 string filePath = GetFilePathLocalCache(fileName);
                 try
                 {
@@ -3155,7 +3155,7 @@ namespace VigoBAS.FINT.Edu
                     grepResponse = grepHttpClient.GetStringAsync(grepUrl).Result;
 
                     Logger.Log.InfoFormat("Writing response to file {0}", filePath);
-                    WriteDataToFile(filePath, JObject.Parse(grepResponse));
+                    WriteDataToFile(filePath, JToken.Parse(grepResponse));
                 }
                 catch (HttpRequestException ex)
                 {
