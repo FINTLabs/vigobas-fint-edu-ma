@@ -270,6 +270,8 @@ namespace VigoBAS.FINT.Edu
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevFeidenavn, AttributeType.String, AttributeOperation.ImportExport));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevKontaktinformasjonEpostadresse, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevKontaktinformasjonMobiltelefonnummer, AttributeType.String, AttributeOperation.ImportOnly));
+            eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevGyldighetsperiodeStart, AttributeType.String, AttributeOperation.ImportOnly));
+            eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevGyldighetsperiodeSlutt, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.PersonBilde, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.PersonFodselsdato, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.PersonFodselsnummer, AttributeType.String, AttributeOperation.ImportOnly));
@@ -599,7 +601,17 @@ namespace VigoBAS.FINT.Edu
                                         }
                                     case FintValue.utdanningVurderingEksamensgruppeUri:
                                         {
-                                            if (examGroupsIsVisible && GroupHasValidExamCategory(gruppeResource, examCategoriesToImportList))
+                                            if (!GroupHasValidExamCategory(gruppeResource, examCategoriesToImportList))
+                                            {
+                                                Logger.Log.Debug($"Eksamensgruppe {uriKey} does not have a exam catecory that should be imported");
+                                                break;
+                                            }
+                                            if (!ExamGroupHasExamDate(gruppeResource))
+                                            {
+                                                Logger.Log.Info($"Eksamensgruppe {uriKey} does not have a exam date set");
+                                                break;
+                                            }
+                                            if (examGroupsIsVisible)
                                             {
                                                 _eksamensgruppeDict.Add(uriKey, gruppeResource);
                                             }
@@ -1484,6 +1496,18 @@ namespace VigoBAS.FINT.Edu
             return new OpenImportConnectionResults();
         }
 
+        private bool ExamGroupHasExamDate(IEmbeddedResourceObject gruppeResource)
+        {
+            if (gruppeResource.State.TryGetValue(FintAttribute.eksamensdato, out IStateValue eksamensdatoValue))
+            {
+                if (!String.IsNullOrEmpty(eksamensdatoValue.Value))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private bool GroupHasValidExamCategory(IEmbeddedResourceObject gruppeResource, string[] examCategoriesToImport)
         {   
             if (gruppeResource.Links.TryGetValue(ResourceLink.eksamensform, out IEnumerable<ILinkObject> eksamensformLink))
@@ -1522,8 +1546,12 @@ namespace VigoBAS.FINT.Edu
         {
             if (resourceDict.TryGetValue(uriKey, out IEmbeddedResourceObject membershipResource))
             {                 
-                if (MembershipIsValid(uriKey, membershipResource, dayBeforeStudentStarts, dayBeforeStudentEnds))
+                if (isExamGroupMembership || MembershipIsValid(uriKey, membershipResource, dayBeforeStudentStarts, dayBeforeStudentEnds))
                 {
+                    if (isExamGroupMembership)
+                    {
+                        Logger.Log.Debug($"{uriKey} is an examgroup membership, therefore valid");
+                    }
                     if (membershipResource.Links.TryGetValue(groupRelation, out IEnumerable<ILinkObject> groupLink))
                     {
                         var groupUri = LinkToString(groupLink);
@@ -2380,6 +2408,48 @@ namespace VigoBAS.FINT.Edu
 
             var student = new Elev();
             student = ElevFactory.Create(studentData.State);
+
+            var elevforholdList = new List<ElevforholdResource>();
+            var studentDataLinks = studentData.Links;
+
+            if (studentDataLinks.TryGetValue(ResourceLink.studentRelationship, out IEnumerable< ILinkObject > studentRelationshipLinks))
+            {
+                List<string> studentRelationshipUris = LinksToStringList(studentRelationshipLinks);
+
+                foreach (var studentRelationshipUri in studentRelationshipUris)
+                {
+                   if (_elevforholdDict.TryGetValue(studentRelationshipUri, out IEmbeddedResourceObject elevforholdObject))
+                    {
+                        var studentRelationship = ElevforholdResourceFactory.Create(elevforholdObject);
+
+                        if (studentRelationship.Links.TryGetValue(ResourceLink.studentCategory, out List<Link> categoryList ))
+                        {
+                            var studentCategory = LinkToString(categoryList).Split('/').Last().ToLower();
+
+                            if (!string.IsNullOrEmpty(studentCategory) && !studentCategory.Equals("privatist"))
+                            {
+                                elevforholdList.Add(studentRelationship);
+                            }
+                            else if (string.IsNullOrEmpty(studentCategory))
+                            {
+                                Logger.Log.InfoFormat("{0} is missing student category", studentRelationshipUri);
+                            }
+                            else
+                            {
+                                Logger.Log.InfoFormat("{0} has student category 'privatist' and is not used for calculating student start and end date", studentRelationshipUri);
+                            }
+
+                            if (!importedObjectsDict.TryGetValue(studentRelationshipUri, out ImportListItem dummyValue))
+                            {
+                                Logger.Log.InfoFormat("Adding new eduStudentRelationship to CS with anchor: {0}", studentRelationshipUri);
+                                var eduStudentRelationship = CreateEduStudentRelationship(studentRelationshipUri, studentRelationship);
+                                importedObjectsDict.Add(studentRelationshipUri, new ImportListItem { eduStudentRelationship = eduStudentRelationship });
+                            }
+                        }                        
+                    }
+                }
+            }
+
             var person = new Person();
             if (personData != null)
             {
@@ -2387,7 +2457,7 @@ namespace VigoBAS.FINT.Edu
             }
 
             var eduPerson = new EduPerson();
-            eduPerson = EduPersonFactory.Create(studentUri, person, student, orgUri);
+            eduPerson = EduPersonFactory.Create(studentUri, person, student, elevforholdList, orgUri);
 
             var eduPersonSSN = eduPerson.PersonFodselsnummer;
             if (!ssnToSystemId.TryGetValue(eduPersonSSN, out string eduPersonSystemId))
@@ -2413,6 +2483,43 @@ namespace VigoBAS.FINT.Edu
                 returnedResourceUri = eduPersonSystemId;
             }
             return returnedResourceUri;
+
+        }
+
+        private EduStudentRelationship CreateEduStudentRelationship(string studentRelationshipUri, ElevforholdResource studentRelationshipResource)
+        {
+            var programmeareaUri = string.Empty;
+
+                if (studentRelationshipResource.Links.TryGetValue(ResourceLink.programmeareaMembership, out List<Link> programmeareaMembershipLinks))
+                    {
+                    string programmeareaMembershipUri = LinkToString(programmeareaMembershipLinks);
+                    if (_programomradeMedlemskapDict.TryGetValue(programmeareaMembershipUri, out IEmbeddedResourceObject programmeareaMembershipObject))
+                    {
+                        if (programmeareaMembershipObject.Links.TryGetValue(ResourceLink.programmearea, out IEnumerable<ILinkObject> programAreaLink))
+                        {
+                            programmeareaUri = LinkToString(programAreaLink);
+                            Logger.Log.DebugFormat("Program area membership {0} is linked to program area {1}", programmeareaMembershipUri, programmeareaUri);
+                        }
+                        else
+                        {
+                            Logger.Log.ErrorFormat("Program area membership {0} is missing program area link", programmeareaMembershipUri);
+                        }
+                    }
+                }
+                else
+                {
+                    Logger.Log.InfoFormat("Student relationship {0} is missing program area membership link", studentRelationshipUri);
+                }
+                return EduStudentRelationshipFactory.Create(
+                    studentRelationshipUri,
+                    //newEduRescourceUri,
+                    //schoolUri,
+                    //studentCategoryUri,
+                    programmeareaUri,
+                    studentRelationshipResource
+                    //_programomradeMedlemskapDict                    
+                    );
+                //importedObjectsDict.Add(studentRelationshipUri, new ImportListItem { eduStudentRelationship = eduStudentRelationship });
 
         }
 
@@ -2514,47 +2621,14 @@ namespace VigoBAS.FINT.Edu
                                 if (!string.IsNullOrEmpty(newEduRescourceUri))
                                 {
                                     var programmeareaUri = string.Empty;
-                                    var studentRelationshipResource = new ElevforholdResource();
-                                    studentRelationshipResource = ElevforholdResourceFactory.Create(studentRelationShipData);
-
-                                    if (!importedObjectsDict.TryGetValue(studentRelationshipUri, out ImportListItem dummyStudentRelationship))
-                                    {
-                                        if (studentRelationShipLinks.TryGetValue(ResourceLink.programmeareaMembership, out IEnumerable<ILinkObject> programmeareaMembershipLink))
-                                        {
-                                            string programmeareaMembershipUri = LinkToString(programmeareaMembershipLink);
-                                            if (_programomradeMedlemskapDict.TryGetValue(programmeareaMembershipUri, out IEmbeddedResourceObject programmeareaMembershipObject))
-                                            {
-                                                if (programmeareaMembershipObject.Links.TryGetValue(ResourceLink.programmearea, out IEnumerable<ILinkObject> programAreaLink))
-                                                {
-                                                    programmeareaUri = LinkToString(programAreaLink);
-                                                    Logger.Log.DebugFormat("Program area membership {0} is linked to program area {1}", programmeareaMembershipUri, programmeareaUri);
-                                                }
-                                                else
-                                                {
-                                                    Logger.Log.ErrorFormat("Program area membership {0} is missing program area link", programmeareaMembershipUri);
-                                                }
-                                            }
-                                        }
-                                        else
-                                        {
-                                            Logger.Log.InfoFormat("Student relationship {0} is missing program area membership link", studentRelationshipUri);
-                                        }
-                                        var eduStudentRelationship = EduStudentRelationshipFactory.Create(
-                                            studentRelationshipUri, 
-                                            newEduRescourceUri, 
-                                            schoolUri, 
-                                            studentCategoryUri, 
-                                            programmeareaUri,
-                                            studentRelationshipResource);
-                                        importedObjectsDict.Add(studentRelationshipUri, new ImportListItem { eduStudentRelationship = eduStudentRelationship });
-                                    }
-
                                     bool isMainSchool = false;
 
-                                    if (studentRelationShipData.State.TryGetValue(FintAttribute.hovedskole, out IStateValue hovedskoleValue))
+                                    if (importedObjectsDict.TryGetValue(studentRelationshipUri, out ImportListItem studentRelationshipItem))
                                     {
-                                        isMainSchool = Convert.ToBoolean(hovedskoleValue.Value);
+                                        programmeareaUri = studentRelationshipItem.eduStudentRelationship?.ElevforholdProgramomrade;                                        
+                                        isMainSchool = studentRelationshipItem.eduStudentRelationship.ElevforholdHovedskole.GetValueOrDefault(false);
                                     }
+                                    //TODO: Reimplement this feature
                                     //    if (false)
                                     //    {
                                     //        AddStudentToProgrammeAreaGroup(
@@ -2565,6 +2639,7 @@ namespace VigoBAS.FINT.Edu
                                     //            );
                                     //    }
                                     //}
+
                                     AddMembershipOrgUnitAndEduEntitementInfo(
                                         newEduRescourceUri,
                                         relationshipType,

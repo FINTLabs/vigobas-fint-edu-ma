@@ -27,8 +27,10 @@ using System.Threading.Tasks;
 using HalClient.Net.Parser;
 using Newtonsoft.Json;
 using FINT.Model.Felles.Kompleksedatatyper;
+using FINT.Model.Utdanning.Elev;
 using static VigoBAS.FINT.Edu.Constants;
 using Vigo.Bas.ManagementAgent.Log;
+using FINT.Model.Resource;
 
 namespace VigoBAS.FINT.Edu.Utilities
 {
@@ -80,6 +82,38 @@ namespace VigoBAS.FINT.Edu.Utilities
             normalizedUri = NormalizeUri(uriAsString);
 
             return normalizedUri;
+        }
+        public static string LinkToString(List<Link> links)
+        {
+            var uriAsString = string.Empty;
+            var normalizedUri = string.Empty;
+            var noOfLinks = links.Count();
+            //if (noOfLinks > 1)
+            //{
+            //    var linksAsString = string.Empty;
+            //    foreach (var link in links)
+            //    {
+            //        var linkString = link.Href.ToString();
+            //        linksAsString += linkString + Delimiter.listDelimiter;
+            //    }
+            //    var message = "Found more than one link in self: " + linksAsString;
+            //    Logger.Log.InfoFormat(message);   
+            //}
+            uriAsString = links.First().href;
+            normalizedUri = NormalizeUri(uriAsString);
+
+            return normalizedUri;
+        }
+
+        public static List<string>  LinksToStringList(IEnumerable<ILinkObject> links)
+        {
+            var linkList = new List<string>();
+
+            foreach (ILinkObject link in links)
+            {
+                linkList.Add(LinkToString(link));
+            }
+            return linkList;
         }
         public static string NormalizeUri(string uri)
         {
@@ -281,6 +315,38 @@ namespace VigoBAS.FINT.Edu.Utilities
             string sluttDateAsString = (period?.Slutt != null) ? period.Slutt.ToString() : infinityDate;
 
             return DateTime.Parse(sluttDateAsString).Date;
+        }
+
+        public static (DateTime? Start, DateTime? Slutt) GetElevGyldighetsperiode(List<ElevforholdResource> elevforholdList)
+        {
+            DateTime? earliestStart = null;
+            DateTime? latestSlutt = null;
+
+            foreach (var elevforhold in elevforholdList)
+            {
+                var periode = elevforhold.Gyldighetsperiode;
+
+                if (periode != null)
+                {
+                    {
+                        var start = periode.Start;
+                        var slutt = periode?.Slutt;
+
+                        // Find earliest start
+                        if (!earliestStart.HasValue || start < earliestStart.Value)
+                        {
+                            earliestStart = start;
+                        }
+
+                        // Find latest slutt
+                        if (!latestSlutt.HasValue || slutt > latestSlutt.Value)
+                        {
+                            latestSlutt = slutt;
+                        }
+                    }
+                }                
+            }
+            return (earliestStart, latestSlutt);
         }
         public enum DataRetrievalStatus 
         {

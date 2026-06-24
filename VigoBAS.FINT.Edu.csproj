@@ -354,6 +354,7 @@
     <Compile Include="Factories\EduSubjectFactory.cs" />
     <Compile Include="Factories\EksamensgruppeFactory.cs" />
     <Compile Include="Factories\ElevFactory.cs" />
+    <Compile Include="Factories\ElevforholdFactory.cs" />
     <Compile Include="Factories\ElevforholdResourceFactory.cs" />
     <Compile Include="Factories\ElevJsonFactory.cs" />
     <Compile Include="Factories\ElevResourceFactory.cs" />
