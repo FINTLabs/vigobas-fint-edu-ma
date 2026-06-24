@@ -51,6 +51,10 @@ namespace VigoBAS.FINT.Edu
             {
                 gyldighetsperiode = JsonConvert.DeserializeObject<Periode>(periodeValue.Value);
             }
+            else
+            {
+                gyldighetsperiode = null;
+            }
             if (values.TryGetValue(FintAttribute.hovedskole , out IStateValue hovedskoleValue))
             {
                 hovedskole = Convert.ToBoolean(hovedskoleValue.Value);
@@ -121,6 +125,17 @@ namespace VigoBAS.FINT.Edu
                                 var hrefValue = linkObject.Href.ToString();
                                 var link = Link.with(hrefValue);
                                 //elevforholdResource.AddProgramomrade(link);
+                            }
+                            break;
+                        }
+                    case ResourceLink.programmeareaMembership:
+                        {
+                            var linkObjects = links[linkKey];
+                            foreach (var linkObject in linkObjects)
+                            {
+                                var hrefValue = linkObject.Href.ToString();
+                                var link = Link.with(hrefValue);
+                                elevforholdResource.AddProgramomrademedlemskap(link);
                             }
                             break;
                         }

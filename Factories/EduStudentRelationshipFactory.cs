@@ -18,11 +18,13 @@
 
 using System;
 using System.Collections.Generic;
+using FINT.Model.Resource;
 using FINT.Model.Utdanning.Basisklasser;
 using FINT.Model.Utdanning.Elev;
 using HalClient.Net.Parser;
 using Newtonsoft.Json;
 using static VigoBAS.FINT.Edu.Constants;
+using static VigoBAS.FINT.Edu.Utilities.Tools;
 
 namespace VigoBAS.FINT.Edu
 {
@@ -31,18 +33,48 @@ namespace VigoBAS.FINT.Edu
         public static EduStudentRelationship Create
         (
             string systemIdUri,
-            string studentUri,
-            string schoolUri,
-            string category,
+            //string studentUri,
+            //string schoolUri,
+            //string category,
             string programmeareaUri,
             ElevforholdResource elevforholdResource
+            //Dictionary<string, IEmbeddedResourceObject> programomradeMedlemskapDict
+
         )
         {
             var systemId = elevforholdResource.SystemId.Identifikatorverdi;
             var hovedskole = elevforholdResource.Hovedskole;
-            var periodeStart = elevforholdResource.Gyldighetsperiode.Start.ToString();
-            var periodeSlutt = elevforholdResource.Gyldighetsperiode.Slutt.ToString();             
-        
+
+            string periodeStart = null;
+            string periodeSlutt = null;
+            if (elevforholdResource.Gyldighetsperiode !=null)
+            {
+                periodeStart = elevforholdResource.Gyldighetsperiode.Start.ToString();
+
+                if (elevforholdResource.Gyldighetsperiode.Slutt != null)
+                {
+                    periodeSlutt = elevforholdResource.Gyldighetsperiode.Slutt.ToString();
+                }                
+            }
+
+            string schoolUri = null;
+            if (elevforholdResource.Links.TryGetValue(ResourceLink.school, out List<Link> schoolLinks))
+            {
+                schoolUri = LinkToString(schoolLinks);
+            }
+
+            string studentUri = null;
+            if (elevforholdResource.Links.TryGetValue(ResourceLink.student, out List<Link> studentLinks))
+            {
+                studentUri = LinkToString(studentLinks);
+            }
+
+            string categoryUri = null;
+            if (elevforholdResource.Links.TryGetValue(ResourceLink.studentCategory, out List<Link> studentCategoryLinks))
+            {
+                categoryUri = LinkToString(studentCategoryLinks);
+            }
+
             return new EduStudentRelationship
             {
                 ElevforholdSystemIdUri = systemIdUri,
@@ -52,7 +84,7 @@ namespace VigoBAS.FINT.Edu
                 ElevforholdGyldighetsperiodeSlutt = periodeSlutt, 
                 ElevforholdElevRef = studentUri,
                 ElevforholdSkoleRef = schoolUri,
-                ElevforholdElevkategori = category,
+                ElevforholdElevkategori = categoryUri,
                 ElevforholdProgramomrade = programmeareaUri
             };
         }
