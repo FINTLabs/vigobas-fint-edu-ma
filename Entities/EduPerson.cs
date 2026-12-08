@@ -39,6 +39,8 @@ namespace VigoBAS.FINT.Edu
         public string ElevKontaktinformasjonEpostadresse { get; set; }
         public string ElevKontaktinformasjonMobiltelfonnummer { get; set; }
         public string ElevSystemId { get; set; }
+        public string ElevGyldighetsperiodeStart { get; set; }
+        public string ElevGyldighetsperiodeSlutt { get; set; }
 
         // Fint Person        
         public string PersonBilde { get; set; }

@@ -164,7 +164,7 @@ namespace VigoBAS.FINT.Edu
 
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateLabelParameter("HTTP klientinnstillinger"));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.httpClientTimeout, String.Empty, FintValue.httpClientTimeout));
-
+                    configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.pageSize, String.Empty, FintValue.pageSize));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.useLocalCache, false));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.abortIfDownloadError, true));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.abortIfResourceTypeEmpty, true));
@@ -451,8 +451,8 @@ namespace VigoBAS.FINT.Edu
             var undervisningsforholdUri = FintValue.utdanningElevUndervisningsforholdUri;
             //var medlemskapUri = DefaultValue.utdanningElevMedlemskapUri;
             var skoleressursUri = FintValue.utdanningElevSkoleressursUri;
-            var basisgruppeUri = FintValue.utdanningElevKlasseUri;
-            var basisgruppeMedlemskapUri = FintValue.utdanningElevKlasseMedlemskapUri;
+            var klasseUri = FintValue.utdanningElevKlasseUri;
+            var klasseMedlemskapUri = FintValue.utdanningElevKlasseMedlemskapUri;
             var kontaktlarergruppeUri = FintValue.utdanningElevKontaktlarergruppeUri;
             var kontaktlarergruppeMedlemskapUri = FintValue.utdanningElevKontaktlarergruppeMedlemskapUri;
             var undervisningsgruppeUri = FintValue.utdanningTimeplanUndervisningsgruppeUri;
@@ -495,15 +495,20 @@ namespace VigoBAS.FINT.Edu
             var examGroupsIsVisible = examCategoriesToImportList != null && ExamgroupsShouldBeVisible(examgroupsVisibleFromDate, examgroupsVisibleToDate);
 
             var componentList = new List<string>() {  elevPersonUri, elevUri, elevforholdUri, undervisningsforholdUri,
-                                                skoleressursUri, basisgruppeUri,  kontaktlarergruppeUri,
+                                                skoleressursUri, klasseUri,  kontaktlarergruppeUri,
                                                 undervisningsgruppeUri, fagUri, arstrinnUri, utdanningsprogramUri, programomradeUri, 
-                                                basisgruppeMedlemskapUri, kontaktlarergruppeMedlemskapUri, undervisningsgruppeMedlemskapUri,
+                                                klasseMedlemskapUri, kontaktlarergruppeMedlemskapUri, undervisningsgruppeMedlemskapUri,
                                                 programomradeMedlemskapUri, 
                                                 skoleUri, ansattPersonUri, personalRessursUri, arbeidsforholdUri, organisasjonselementUri};
-
-            var groupResourceUris = new List<string>() { basisgruppeUri, kontaktlarergruppeUri,
+            
+            var groupResourceUris = new List<string>() { klasseUri, kontaktlarergruppeUri,
                                                 undervisningsgruppeUri, eksamensgruppeUri };
 
+            /*
+            var componentList = new List<string>() { skoleressursUri, klasseUri };
+
+            var groupResourceUris = new List<string>() { klasseUri };
+            */
             if (examGroupsIsVisible)
             {
                 componentList.Add(eksamensgruppeMedlemskapUri);
@@ -1508,7 +1513,7 @@ namespace VigoBAS.FINT.Edu
 
                 if (periode != null)
                 {
-                    Logger.Log.Info($"{urikey} has a valid period: {periode.Start} - {periode.Slutt}");
+                    Logger.Log.Debug($"{urikey} has a valid period: {periode.Start} - {periode.Slutt}");
                     periodeDict.Add(urikey, periode);
                 }
                 else
@@ -1905,7 +1910,7 @@ namespace VigoBAS.FINT.Edu
                     }
                     catch (Exception e)
                     {
-                        Logger.Log.ErrorFormat("UpdateResourceIdMappingDict: Inconsistent self links. Adding key {0} and value {1} to dictionary failed. Error message {2}", selfUri, idUri, e.Message);
+                        Logger.Log.DebugFormat("UpdateResourceIdMappingDict: Inconsistent self links. Adding key {0} and value {1} to dictionary failed. Error message {2}", selfUri, idUri, e.Message);
                     }
                 }
             }
@@ -3307,6 +3312,7 @@ namespace VigoBAS.FINT.Edu
             //var xClient = configParameters[Param.xClient].Value;
             var felleskomponentUri = configParameters[Param.felleskomponentUri].Value;
             var httpClientTimeout = Double.Parse(configParameters[Param.httpClientTimeout].Value);
+            var pageSize = Int16.Parse(configParameters[Param.pageSize].Value);
 
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
@@ -3345,7 +3351,15 @@ namespace VigoBAS.FINT.Edu
                 {
                     Logger.Log.Info($"Parameter {Param.useLocalCache} is set to true. All resources are fetched from local cache");
                 }
-                var (responseList, dataRetrievalStatus) = GetDataAsync(felleskomponentUri, uriPaths, client, useLocalCache, abortIfDownloadError).Result;
+                var (responseList, dataRetrievalStatus) 
+                    = GetDataAsync(
+                        felleskomponentUri, 
+                        uriPaths, 
+                        client, 
+                        useLocalCache, 
+                        abortIfDownloadError, 
+                        pageSize
+                    ).Result;
 
                 Logger.Log.Info("Get all resources ended");
                 if (abortIfDownloadError && dataRetrievalStatus != (int)DataRetrievalStatus.DownloadOK)
@@ -3395,12 +3409,19 @@ namespace VigoBAS.FINT.Edu
             }
         }
 
-        static private async Task<(HalJsonParseResult[], int)> GetDataAsync(string felleskomponentUri, List<string> uriPaths, IHalHttpClient client, bool useLocalCache, bool abortIfDownloadError)
+        static private async Task<(HalJsonParseResult[], int)> GetDataAsync(
+            string felleskomponentUri, 
+            List<string> uriPaths, 
+            IHalHttpClient client, 
+            bool useLocalCache, 
+            bool abortIfDownloadError,
+            int pageSize
+            )
         {
             Logger.Log.Info("GetDataAsync started");
 
             IEnumerable<Task<(HalJsonParseResult, int)>> downloadTaskQuery =
-                    from uriPath in uriPaths select ProcessURLAsync(uriPath, felleskomponentUri, client, useLocalCache, abortIfDownloadError);
+                    from uriPath in uriPaths select ProcessURLAsync(uriPath, felleskomponentUri, client, useLocalCache, abortIfDownloadError, pageSize);
 
             Task<(HalJsonParseResult, int)>[] downloadTasks = downloadTaskQuery.ToArray();
 
@@ -3428,7 +3449,14 @@ namespace VigoBAS.FINT.Edu
             return  (parseResults, dataRetrievalStatus);
         }
 
-        static private async Task<(HalJsonParseResult, int)> ProcessURLAsync(string uriPath, string felleskomponentUri, IHalHttpClient client, bool useLocalCache, bool abortIfDownloadError)
+        static private async Task<(HalJsonParseResult, int)> ProcessURLAsync(
+            string uriPath, 
+            string felleskomponentUri, 
+            IHalHttpClient client, 
+            bool useLocalCache, 
+            bool abortIfDownloadError,
+            int pageSize
+            )
         {
             HalJsonParseResult result = null;
             int dataRetrievalStatus = 0;
@@ -3451,35 +3479,68 @@ namespace VigoBAS.FINT.Edu
             }
             else
             {
-                string uriString = felleskomponentUri + uriPath;
+                string uriString = $"{felleskomponentUri}{uriPath}/?size={pageSize}";
                 Uri uri = new Uri(uriString);
 
                 Logger.Log.InfoFormat("Getting data from {0}", uriString);
+
                 try
                 {
-                    //var sizeUri = uriString + "/cache/size";
+                    List<HalJsonParseResult> allPages = new List<HalJsonParseResult>();
 
-                    //string response = await client.HttpClient.GetStringAsync(sizeUri);
-                    //var totalItems = JsonConvert.DeserializeObject<CacheSize>(response).Size;
+                    bool morePagesToRead = true;
+                    int currentPage = 0;
 
-                    var httpResponse = await client.HttpClient.GetStringAsync(uri);
 
-                    Logger.Log.Info($"Data from {uri} returned. Parsing json response");
-                    var halJsonParser = new HalJsonParser();
-                    result = halJsonParser.Parse(httpResponse);
-
-                    var totalItems = GetTotalItems(result.StateValues);
-
-                    //Logger.Log.InfoFormat("Data from {0} returned with {1} items", uri.ToString(), totalItems.ToString());
-
-                    if (totalItems > 0)
+                    while (morePagesToRead)
                     {
-                        Logger.Log.InfoFormat("Writing response to file {0}", filePath);
-                        var httpResponseAsJson = JObject.Parse(httpResponse);
+                        var httpResponse = await GetPageWithRetryAsync(client.HttpClient, uri);
+                        Logger.Log.InfoFormat("Page {0} for {1} data returned. Parsing json response", currentPage + 1, uriPath);
 
-                        WriteDataToFile(filePath, httpResponseAsJson);
+                        var halJsonParser = new HalJsonParser();
+                        var pageResult = halJsonParser.Parse(httpResponse);
 
-                        Logger.Log.DebugFormat("Finished writing response to file {0}", filePath);
+                        if (pageResult != null)
+                        {
+                            allPages.Add(pageResult);
+
+                            var nextPage = GetNextPage(pageResult.Links);
+
+                            if (!string.IsNullOrEmpty(nextPage))
+                            {
+                                uri = new Uri(nextPage);
+                                Logger.Log.Info($"Next page url is: {nextPage}");
+                            }
+                            else
+                            {
+                                Logger.Log.Info($"Finished reading data from {felleskomponentUri}{uriPath}");
+                                morePagesToRead = false;
+                            }
+                        }
+                        else
+                        {
+                            Logger.Log.ErrorFormat("Page {0} returned null result", currentPage);
+                            break;
+                        }
+
+                        currentPage++;
+                    }
+                    if (allPages.Count > 0)
+                    {
+                        result = AggregatePagedResults(allPages);
+                        int totalItems = GetTotalItems(result);
+
+                        Logger.Log.InfoFormat("Successfully retrieved {0} pages with {1} total items",
+                            allPages.Count, totalItems);
+
+                        if (totalItems > 0)
+                        {
+                            Logger.Log.InfoFormat("Writing aggregated response to file {0}", filePath);
+                            var aggregatedJson = ConvertResultToJson(result);
+                            WriteDataToFile(filePath, aggregatedJson);
+
+                            Logger.Log.DebugFormat("Finished writing aggregated response to file {0}", filePath);
+                        }
                     }
                     else
                     {
@@ -3526,11 +3587,96 @@ namespace VigoBAS.FINT.Edu
             return (result, dataRetrievalStatus);
         }
 
-        private static int GetTotalItems(IEnumerable<IStateValue> stateValues)
+        private static async Task<string> GetPageWithRetryAsync(HttpClient client, Uri uri)
+        {
+            const int maxRetries = 5;
+            const int initialDelayMilliseconds = 1000;
+
+            for (int retry = 0; ; retry++)
+            {
+                int delayMilliseconds = initialDelayMilliseconds * (1 << retry);
+                bool retryRequestException = true;
+                try
+                {
+                    using (var response = await client.GetAsync(uri))
+                    {
+                        if (response.IsSuccessStatusCode)
+                        {
+                            return await response.Content.ReadAsStringAsync();
+                        }
+
+                        int statusCode = (int)response.StatusCode;
+                        bool transientStatus = statusCode == 408 || statusCode == 429 ||
+                            statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504;
+                        if (!transientStatus || retry == maxRetries)
+                        {
+                            retryRequestException = false;
+                            response.EnsureSuccessStatusCode();
+                        }
+
+                        Logger.Log.InfoFormat("Request to {0} returned HTTP {1}; retrying in {2} ms (retry {3} of {4})",
+                            uri, statusCode, delayMilliseconds, retry + 1, maxRetries);
+                    }
+                }
+                catch (HttpRequestException ex) when (retryRequestException && retry < maxRetries)
+                {
+                    Logger.Log.InfoFormat("Request to {0} failed: {1}; retrying in {2} ms (retry {3} of {4})",
+                        uri, ex.Message, delayMilliseconds, retry + 1, maxRetries);
+                }
+                catch (TaskCanceledException ex) when (retry < maxRetries)
+                {
+                    Logger.Log.InfoFormat("Request to {0} timed out: {1}; retrying in {2} ms (retry {3} of {4})",
+                        uri, ex.Message, delayMilliseconds, retry + 1, maxRetries);
+                }
+                catch (WebException ex) when (retry < maxRetries)
+                {
+                    Logger.Log.InfoFormat("Request to {0} failed: {1}; retrying in {2} ms (retry {3} of {4})",
+                        uri, ex.Message, delayMilliseconds, retry + 1, maxRetries);
+                }
+
+                await Task.Delay(delayMilliseconds);
+            }
+        }
+
+        private static string GetNextPage(IEnumerable<ILinkObject> links)
+        {
+            foreach (var link in links)
+            {
+                if (link.Rel == "next")
+                {
+                    return LinkToString(link);
+                }
+            }
+            return null;
+        }
+
+        // Helper method to aggregate multiple page results
+        private static HalJsonParseResult AggregatePagedResults(List<HalJsonParseResult> pages)
+        {
+            if (pages.Count == 1)
+                return pages[0];
+
+            var firstPage = pages[0];
+
+            var embeddedResources = new List<IEmbeddedResourceObject>();
+
+            foreach (var page in pages)
+            {
+                if (page.EmbeddedResources != null)
+                {
+                    foreach (var embeddedResource in page.EmbeddedResources)
+                    embeddedResources.Add(embeddedResource);
+                }
+
+            }
+            return new HalJsonParseResult(firstPage.Links, embeddedResources, firstPage.StateValues);
+        }
+
+        private static int GetTotalItems(HalJsonParseResult result)
         {
             int totalItems = 0;
 
-            foreach(IStateValue stateValue in stateValues)
+            foreach(IStateValue stateValue in result.StateValues)
             {
                 if (stateValue.Name == "total_items")
                 {
@@ -3539,6 +3685,36 @@ namespace VigoBAS.FINT.Edu
             }
             return totalItems;
         }
+
+private static JObject ConvertResultToJson(HalJsonParseResult result)
+{
+    var settings = new JsonSerializerSettings
+    {
+        NullValueHandling = NullValueHandling.Ignore,
+        ContractResolver = new LowercaseContractResolver()
+    };
+
+    var json = new JObject();
+
+    foreach (var state in result.StateValues)
+    {
+        json[state.Name] = state.Value;
+    }
+
+    var embedded = new JObject();        
+    var embeddedResources = new JArray();
+
+    foreach (var resourceObject in result.EmbeddedResources)
+    {
+        var resourceJson = JObject.FromObject(resourceObject);
+        embeddedResources.Add(resourceJson);
+    }        
+    embedded["_entries"] = embeddedResources;
+    json["_entries"] = embedded;
+        
+    return json;
+}
+
 
         private static (HalJsonParseResult, int) HandleRequestError(Uri uri, Exception ex, string filePath, bool abortIfDownloadError)
         {

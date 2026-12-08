@@ -16,14 +16,15 @@
 //  You should have received a copy of the GNU Affero General Public License 
 //  along with this program.  If not, see https://www.gnu.org/licenses/.
 
-using System;
-using System.Collections.Generic;
-using FINT.Model.Felles;
-using FINT.Model.Utdanning.Elev;
 using FINT.Model.Administrasjon.Personal;
+using FINT.Model.Felles;
 using FINT.Model.Felles.Kompleksedatatyper;
+using FINT.Model.Utdanning.Elev;
 using HalClient.Net.Parser;
 using Newtonsoft.Json;
+using System;
+using System.Collections.Generic;
+using VigoBAS.FINT.Edu.Utilities;
 using static VigoBAS.FINT.Edu.Constants;
 
 namespace VigoBAS.FINT.Edu
@@ -218,6 +219,77 @@ namespace VigoBAS.FINT.Edu
                 RolleOgSkole = rolleOgSkole,
                 ElevkategoriOgSkole = elevkategoriOgSkole
             };
+        }
+        public static EduPerson Create(
+            string studentUri,
+            Person person,
+            Elev student,
+            string orgUri,
+            IEnumerable<IEmbeddedResourceObject> elevforholdList)
+        {
+            var eduPerson = new EduPerson();
+            
+            var elevnummer = student.Elevnummer.Identifikatorverdi;
+            var brukernavn = student?.Brukernavn?.Identifikatorverdi;
+            var brukernavnGyldighetsperiodeStart = student?.Brukernavn?.Gyldighetsperiode?.Start.ToString(dateFormat);
+            var brukernavnGyldighetsperiodeSlutt = student?.Brukernavn?.Gyldighetsperiode?.Slutt?.ToString(dateFormat);
+            var feidenavn = student?.Feidenavn?.Identifikatorverdi;
+            var systemId = student.SystemId.Identifikatorverdi;
+            var epostadresse = student?.Kontaktinformasjon?.Epostadresse;
+            var mobilnummer = student?.Kontaktinformasjon?.Mobiltelefonnummer;
+
+            var bilde = person?.Bilde;
+            var fodselsdato = person?.Fodselsdato;
+            var fodselsnummer = person?.Fodselsnummer?.Identifikatorverdi;
+            var fornavn = person?.Navn?.Fornavn;
+            var mellomnavn = person?.Navn?.Mellomnavn;
+            var etternavn = person?.Navn?.Etternavn;
+            var privatEpostadresse = person?.Kontaktinformasjon?.Epostadresse;
+            var privatMobilnummer = person?.Kontaktinformasjon?.Mobiltelefonnummer;
+
+            var bostedsadresseAdresselinje = person?.Bostedsadresse?.Adresselinje;
+            var bostedsadressePostnummer = person?.Bostedsadresse?.Postnummer;
+            var bostedsadressePoststed = person?.Bostedsadresse?.Poststed;
+
+            var postadresseAdresselinje = person?.Postadresse?.Adresselinje;
+            var postadressePostnummer = person?.Postadresse?.Postnummer;
+            var postadressePoststed = person?.Postadresse?.Poststed;
+
+            var eduPersonOrgId = orgUri;
+
+            var basisgruppemedlemskap = new List<string>();
+            var kontaktlarergruppemedlemskap = new List<string>();
+            var undervisningsgruppemedlemskap = new List<string>();
+            var eksamensgruppemedlemskap = new List<string>();
+
+            var elevforholdSkole = new List<string>();
+            var elevforholdKategori = new List<string>();
+            var undervisningsforholdSkole = new List<string>();
+            var undervisningsforholdMedlemskap = new List<string>();
+            var ansettelsesforholdSkole = new List<string>();
+
+            var eduPersonEntitlement = new List<string>();
+            var eduPersonPrimaryOrgUnitDN = string.Empty;
+            var eduPersonOrgUnitDN = new List<string>();
+            var rolleOgSkole = new List<string>();
+            var kategoriOgSkole = new List<string>();
+            var eksamensdatoer = new List<string>();
+
+            // Calculate aggregated validity period
+            var (start, slutt) = Tools.GetElevGyldighetsperiode(elevforholdList);
+            
+            if (start.HasValue)
+            {
+                eduPerson.ElevGyldighetsperiodeStart = start.Value.ToString("o"); // ISO 8601 format
+            }
+
+            //&& slutt.Value != Tools.infinityDate
+            if (slutt.HasValue )
+            {
+                eduPerson.ElevGyldighetsperiodeSlutt = slutt.Value.ToString("o");
+            }
+    
+            return eduPerson;
         }
     }
 }

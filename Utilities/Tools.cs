@@ -23,7 +23,6 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Text.RegularExpressions;
 using System.Text;
-using System.Threading.Tasks;
 using HalClient.Net.Parser;
 using Newtonsoft.Json;
 using FINT.Model.Felles.Kompleksedatatyper;
@@ -51,7 +50,7 @@ namespace VigoBAS.FINT.Edu.Utilities
         {
             string idValue = uri.Split('/').Last();
 
-            return idValue;
+            return Uri.UnescapeDataString(idValue);
         }
         public static string LinkToString(ILinkObject link)
         {
@@ -287,6 +286,40 @@ namespace VigoBAS.FINT.Edu.Utilities
             DownloadOK,
             FileReadOK,
             FileReadFailed
+        }
+
+        public static (DateTime? Start, DateTime? Slutt) GetElevGyldighetsperiode(
+            IEnumerable<IEmbeddedResourceObject> elevforholdList)
+        {
+            DateTime? earliestStart = null;
+            DateTime? latestSlutt = null;
+
+            foreach (var elevforhold in elevforholdList)
+            {
+                if (elevforhold.State.TryGetValue(FintAttribute.gyldighetsperiode, out IStateValue periodeValue))
+                {
+                    var periode = GetPeriodFromStateValue(periodeValue);
+                    if (periode != null)
+                    {
+                        var start = periode.Start;
+                        var slutt = GetPeriodeSluttAsDate(periode, infinityDate);
+
+                        // Find earliest start
+                        if (!earliestStart.HasValue || start < earliestStart.Value)
+                        {
+                            earliestStart = start;
+                        }
+
+                        // Find latest slutt
+                        if (!latestSlutt.HasValue || slutt > latestSlutt.Value)
+                        {
+                            latestSlutt = slutt;
+                        }
+                    }
+                }
+            }
+
+            return (earliestStart, latestSlutt);
         }
     }
 }
