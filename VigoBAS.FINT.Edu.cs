@@ -3665,7 +3665,9 @@ namespace VigoBAS.FINT.Edu
                 if (page.EmbeddedResources != null)
                 {
                     foreach (var embeddedResource in page.EmbeddedResources)
-                    embeddedResources.Add(embeddedResource);
+                    {
+                        embeddedResources.Add(embeddedResource);
+                    }
                 }
 
             }
@@ -3686,34 +3688,149 @@ namespace VigoBAS.FINT.Edu
             return totalItems;
         }
 
-private static JObject ConvertResultToJson(HalJsonParseResult result)
-{
-    var settings = new JsonSerializerSettings
-    {
-        NullValueHandling = NullValueHandling.Ignore,
-        ContractResolver = new LowercaseContractResolver()
-    };
+        private static JObject ConvertResultToJson(HalJsonParseResult result)
+        {
+            var json = new JObject();
+            var embeddedResources = new JArray();
 
-    var json = new JObject();
+            foreach (var resourceObject in result.EmbeddedResources)
+            {
+                embeddedResources.Add(ConvertEmbeddedResourceToJson(resourceObject));
+            }
 
-    foreach (var state in result.StateValues)
-    {
-        json[state.Name] = state.Value;
-    }
+            json["_embedded"] = new JObject
+            {
+                ["_entries"] = embeddedResources
+            };
+            json["_links"] = ConvertLinksToJson(result.Links);
 
-    var embedded = new JObject();        
-    var embeddedResources = new JArray();
+            foreach (var state in result.StateValues)
+            {
+                var value = ConvertStateValueToJson(state);
+                if (value != null)
+                {
+                    json[state.Name] = value;
+                }
+            }
 
-    foreach (var resourceObject in result.EmbeddedResources)
-    {
-        var resourceJson = JObject.FromObject(resourceObject);
-        embeddedResources.Add(resourceJson);
-    }        
-    embedded["_entries"] = embeddedResources;
-    json["_entries"] = embedded;
-        
-    return json;
-}
+            return json;
+        }
+
+        private static JObject ConvertEmbeddedResourceToJson(IEmbeddedResourceObject resourceObject)
+        {
+            var resourceJson = new JObject();
+
+            foreach (var state in resourceObject.State.Values)
+            {
+                var value = ConvertStateValueToJson(state);
+                if (value != null)
+                {
+                    resourceJson[state.Name] = value;
+                }
+            }
+
+            if (resourceObject.Embedded != null && resourceObject.Embedded.Count > 0)
+            {
+                var embedded = new JObject();
+                foreach (var relation in resourceObject.Embedded)
+                {
+                    var resources = new JArray();
+                    foreach (var embeddedResource in relation.Value)
+                    {
+                        resources.Add(ConvertEmbeddedResourceToJson(embeddedResource));
+                    }
+                    embedded[relation.Key] = resources;
+                }
+                resourceJson["_embedded"] = embedded;
+            }
+
+            if (resourceObject.Links != null && resourceObject.Links.Count > 0)
+            {
+                resourceJson["_links"] = ConvertLinksToJson(resourceObject.Links.Values.SelectMany(links => links));
+            }
+
+            return resourceJson;
+        }
+
+        private static JObject ConvertLinksToJson(IEnumerable<ILinkObject> links)
+        {
+            var linksJson = new JObject();
+            foreach (var relation in links.GroupBy(link => link.Rel))
+            {
+                var relationLinks = new JArray();
+                foreach (var link in relation)
+                {
+                    relationLinks.Add(new JObject { ["href"] = link.Href.ToString() });
+                }
+                linksJson[relation.Key] = relationLinks;
+            }
+            return linksJson;
+        }
+
+        private static JToken ConvertStateValueToJson(IStateValue state)
+        {
+            JToken value;
+            switch (state.Type)
+            {
+                case "Object":
+                case "Array":
+                case "Integer":
+                case "Float":
+                    value = JToken.Parse(state.Value);
+                    break;
+                case "Boolean":
+                    value = new JValue(bool.Parse(state.Value));
+                    break;
+                case "Null":
+                    return null;
+                default:
+                    value = new JValue(state.Value);
+                    break;
+            }
+
+            return RemoveEmptyValues(value);
+        }
+
+        private static JToken RemoveEmptyValues(JToken value)
+        {
+            if (value is JObject jsonObject)
+            {
+                foreach (var property in jsonObject.Properties().ToList())
+                {
+                    var cleanedValue = RemoveEmptyValues(property.Value);
+                    if (cleanedValue == null)
+                    {
+                        property.Remove();
+                    }
+                    else
+                    {
+                        property.Value = cleanedValue;
+                    }
+                }
+
+                return jsonObject.Count == 0 ? null : jsonObject;
+            }
+
+            if (value is JArray jsonArray)
+            {
+                for (int i = jsonArray.Count - 1; i >= 0; i--)
+                {
+                    var cleanedValue = RemoveEmptyValues(jsonArray[i]);
+                    if (cleanedValue == null)
+                    {
+                        jsonArray.RemoveAt(i);
+                    }
+                    else
+                    {
+                        jsonArray[i] = cleanedValue;
+                    }
+                }
+
+                return jsonArray.Count == 0 ? null : jsonArray;
+            }
+
+            return value.Type == JTokenType.Null ? null : value;
+        }
 
 
         private static (HalJsonParseResult, int) HandleRequestError(Uri uri, Exception ex, string filePath, bool abortIfDownloadError)
