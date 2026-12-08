@@ -51,7 +51,9 @@ namespace VigoBAS.FINT.Edu
             IHalHttpClient client,
             bool useLocalCache,
             bool abortIfDownloadError,
-            int pageSize)
+            int pageSize,
+            int maxRetries = 5,
+            int initialDelayMilliseconds = 1000)
         {
             Logger.Log.Info("Get all resources started");
             if (useLocalCache)
@@ -65,7 +67,9 @@ namespace VigoBAS.FINT.Edu
                 client,
                 useLocalCache,
                 abortIfDownloadError,
-                pageSize).Result;
+                pageSize,
+                maxRetries,
+                initialDelayMilliseconds).Result;
 
             Logger.Log.Info("Get all resources ended");
             var resources = new Dictionary<string, IEmbeddedResourceObject>();
@@ -104,13 +108,16 @@ namespace VigoBAS.FINT.Edu
             IHalHttpClient client,
             bool useLocalCache,
             bool abortIfDownloadError,
-            int pageSize)
+            int pageSize,
+            int maxRetries = 5,
+            int initialDelayMilliseconds = 1000
+            )
         {
             Logger.Log.Info("GetDataAsync started");
 
             IEnumerable<Task<(HalJsonParseResult, int)>> downloadTaskQuery =
                 from uriPath in uriPaths
-                select ProcessURLAsync(uriPath, felleskomponentUri, client, useLocalCache, abortIfDownloadError, pageSize);
+                select ProcessURLAsync(uriPath, felleskomponentUri, client, useLocalCache, abortIfDownloadError, pageSize, maxRetries, initialDelayMilliseconds);
 
             Task<(HalJsonParseResult, int)>[] downloadTasks = downloadTaskQuery.ToArray();
             (HalJsonParseResult parseResult, int dataRetrievalStatus)[] returnData = await Task.WhenAll(downloadTasks);
@@ -140,7 +147,10 @@ namespace VigoBAS.FINT.Edu
             IHalHttpClient client,
             bool useLocalCache,
             bool abortIfDownloadError,
-            int pageSize)
+            int pageSize,
+            int maxRetries = 5,
+            int initialDelayMilliseconds = 1000
+            )
         {
             HalJsonParseResult result = null;
             int dataRetrievalStatus = 0;
@@ -174,7 +184,7 @@ namespace VigoBAS.FINT.Edu
 
                     while (morePagesToRead)
                     {
-                        var httpResponse = await GetPageWithRetryAsync(client.HttpClient, uri);
+                        var httpResponse = await GetPageWithRetryAsync(client.HttpClient, uri, maxRetries, initialDelayMilliseconds);
                         Logger.Log.InfoFormat("Page {0} for {1} data returned. Parsing json response", currentPage + 1, uriPath);
 
                         var halJsonParser = new HalJsonParser();
@@ -186,11 +196,11 @@ namespace VigoBAS.FINT.Edu
                             if (!string.IsNullOrEmpty(nextPage))
                             {
                                 uri = new Uri(nextPage);
-                                Logger.Log.Info($"Next page url is: {nextPage}");
+                                Logger.Log.Debug($"Next page url is: {nextPage}");
                             }
                             else
                             {
-                                Logger.Log.Info($"Finished reading data from {felleskomponentUri}{uriPath}");
+                                Logger.Log.Debug($"Finished reading data from {felleskomponentUri}{uriPath}");
                                 morePagesToRead = false;
                             }
                         }
@@ -261,11 +271,12 @@ namespace VigoBAS.FINT.Edu
             return (result, dataRetrievalStatus);
         }
 
-        internal async Task<string> GetPageWithRetryAsync(HttpClient client, Uri uri)
+        internal async Task<string> GetPageWithRetryAsync(
+            HttpClient client,
+            Uri uri,
+            int maxRetries,
+            int initialDelayMilliseconds)
         {
-            const int maxRetries = 5;
-            const int initialDelayMilliseconds = 1000;
-
             for (int retry = 0; ; retry++)
             {
                 int delayMilliseconds = initialDelayMilliseconds * (1 << retry);

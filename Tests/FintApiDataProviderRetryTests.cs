@@ -31,7 +31,7 @@ namespace VigoBAS.FINT.Edu.Tests
 
             using (var client = new HttpClient(handler))
             {
-                var body = await provider.GetPageWithRetryAsync(client, RequestUri);
+                var body = await provider.GetPageWithRetryAsync(client, RequestUri, 5, 1000);
 
                 Assert.AreEqual("response body", body);
                 Assert.AreEqual(2, handler.RequestCount);
@@ -53,7 +53,7 @@ namespace VigoBAS.FINT.Edu.Tests
             using (var client = new HttpClient(handler))
             {
                 await Assert.ThrowsExceptionAsync<HttpRequestException>(
-                    () => provider.GetPageWithRetryAsync(client, RequestUri));
+                    () => provider.GetPageWithRetryAsync(client, RequestUri, 5, 1000));
 
                 Assert.AreEqual(1, handler.RequestCount);
                 Assert.AreEqual(0, delays.Count);
@@ -74,7 +74,7 @@ namespace VigoBAS.FINT.Edu.Tests
 
             using (var client = new HttpClient(handler))
             {
-                var body = await provider.GetPageWithRetryAsync(client, RequestUri);
+                var body = await provider.GetPageWithRetryAsync(client, RequestUri, 5, 1000);
 
                 Assert.AreEqual("response body", body);
                 Assert.AreEqual(2, handler.RequestCount);
@@ -98,7 +98,7 @@ namespace VigoBAS.FINT.Edu.Tests
             using (var client = new HttpClient(handler))
             {
                 await Assert.ThrowsExceptionAsync<HttpRequestException>(
-                    () => provider.GetPageWithRetryAsync(client, RequestUri));
+                    () => provider.GetPageWithRetryAsync(client, RequestUri, 5, 1000));
 
                 Assert.AreEqual(6, handler.RequestCount);
                 CollectionAssert.AreEqual(new[] { 1000, 2000, 4000, 8000, 16000 }, delays);
@@ -126,7 +126,7 @@ namespace VigoBAS.FINT.Edu.Tests
                 Exception thrownException = null;
                 try
                 {
-                    await provider.GetPageWithRetryAsync(client, RequestUri);
+                    await provider.GetPageWithRetryAsync(client, RequestUri, 5, 1000);
                 }
                 catch (Exception ex)
                 {

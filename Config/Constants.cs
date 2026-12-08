@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web;
 
 
 namespace VigoBAS.FINT.Edu
@@ -57,7 +58,9 @@ namespace VigoBAS.FINT.Edu
             public const string idpUri = "IdpUri";
             public const string felleskomponentUri = "Uri felleskomponent";
             public const string httpClientTimeout = "Http Client Timeout (minutter)";
-            public const string pageSize = "Page Size";
+            public const string pageSize = "Max Page Size";
+            public const string initialDelayMilliseconds = "Initial Delay Retry (millisekunder)";
+            public const string maxRetries = "Max Retries";
             public const string organisasjonsnummer = "Organisasjonsnummer";
             public const string organisasjonsIdTopOrgElement = "OrganisasjonsId som representerer organisasjon";
             public const string schoolnumbersToImport = "Skoler som skal importeres";
@@ -99,7 +102,9 @@ namespace VigoBAS.FINT.Edu
             public const string xClient = "test";
             public const string scope = "fint-client";
             public const string httpClientTimeout = "2";
-            public const string pageSize = "";
+            public const string pageSize = "10000";
+            public const string initialDelayMilliseconds = "1000";
+            public const string maxRetries = "5";
             public const string felleskomponentUri = "https://play-with-fint.felleskomponent.no";
             public const string accessTokenUri = "https://namidp01.rogfk.no/nidp/oauth/nam/token";
             public const string utdanningElevPersonUri = "/utdanning/elev/person";

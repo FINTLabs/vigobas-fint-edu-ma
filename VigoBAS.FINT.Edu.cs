@@ -165,6 +165,8 @@ namespace VigoBAS.FINT.Edu
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateLabelParameter("HTTP klientinnstillinger"));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.httpClientTimeout, String.Empty, FintValue.httpClientTimeout));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.pageSize, String.Empty, FintValue.pageSize));
+                    configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.initialDelayMilliseconds, String.Empty, FintValue.initialDelayMilliseconds));
+                    configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.maxRetries, String.Empty, FintValue.maxRetries));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.useLocalCache, false));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.abortIfDownloadError, true));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.abortIfResourceTypeEmpty, true));
@@ -3312,6 +3314,8 @@ namespace VigoBAS.FINT.Edu
             var felleskomponentUri = configParameters[Param.felleskomponentUri].Value;
             var httpClientTimeout = Double.Parse(configParameters[Param.httpClientTimeout].Value);
             var pageSize = Int16.Parse(configParameters[Param.pageSize].Value);
+            var maxRetries = Int16.Parse(configParameters[Param.maxRetries].Value);
+            var initialDelayMilliseconds = Int16.Parse(configParameters[Param.initialDelayMilliseconds].Value);
             bool useLocalCache = configParameters[Param.useLocalCache].Value == "1";
             bool abortIfDownloadError = configParameters[Param.abortIfDownloadError].Value == "1";
 
@@ -3332,7 +3336,10 @@ namespace VigoBAS.FINT.Edu
                     client,
                     useLocalCache,
                     abortIfDownloadError,
-                    pageSize);
+                    pageSize,
+                    maxRetries,
+                    initialDelayMilliseconds
+                    );
 
                 if (abortIfDownloadError && dataRetrievalStatus != (int)DataRetrievalStatus.DownloadOK)
                 {
