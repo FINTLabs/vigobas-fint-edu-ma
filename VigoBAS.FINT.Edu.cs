@@ -3309,619 +3309,88 @@ namespace VigoBAS.FINT.Edu
             var password = Decrypt(configParameters[Param.password].SecureValue);
             var scope = configParameters[Param.scope].Value;
             var xOrgId = configParameters[Param.assetId].Value;
-            //var xClient = configParameters[Param.xClient].Value;
             var felleskomponentUri = configParameters[Param.felleskomponentUri].Value;
             var httpClientTimeout = Double.Parse(configParameters[Param.httpClientTimeout].Value);
             var pageSize = Int16.Parse(configParameters[Param.pageSize].Value);
+            bool useLocalCache = configParameters[Param.useLocalCache].Value == "1";
+            bool abortIfDownloadError = configParameters[Param.abortIfDownloadError].Value == "1";
 
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-
             var bearerToken = GetBearenToken(accessTokenUri, clientId, clientSecret, username, password, scope);
-
-            var parser = new HalJsonParser();
-            var factory = new HalHttpClientFactory(parser);
+            var factory = new HalHttpClientFactory(new HalJsonParser());
 
             using (var client = factory.CreateClient())
             {
                 client.HttpClient.SetBearerToken(bearerToken);
-
                 client.HttpClient.DefaultRequestHeaders.Add(HttpHeader.X_Org_Id, xOrgId);
-                //client.HttpClient.DefaultRequestHeaders.Add(HttpHeader.X_Client, xClient);
-
                 client.HttpClient.Timeout = TimeSpan.FromMinutes(httpClientTimeout);
 
-                //Logger.Log.InfoFormat("Getting lastupdated timestamps for all resources");
-                //var lastUpdatedTimeStamps = GetLastUpdatedTimestamps(client.HttpClient, felleskomponentUri, uriPaths);
+                var provider = new FintApiDataProvider(MAUtils.MAFolder);
+                var (resources, dataRetrievalStatus) = provider.GetResources(
+                    felleskomponentUri,
+                    uriPaths,
+                    client,
+                    useLocalCache,
+                    abortIfDownloadError,
+                    pageSize);
 
-                //var jsonFolder = MAUtils.MAFolder;
-                //var filePath = jsonFolder + "\\lastUpdated.json";
-
-                //using (StreamWriter file = File.CreateText(filePath))
-                //{
-                //    JsonSerializer serializer = new JsonSerializer();
-                //    serializer.Serialize(file, lastUpdatedTimeStamps);
-                //}
-
-                Logger.Log.Info("Get all resources started");
-
-                bool useLocalCache = configParameters[Param.useLocalCache].Value == "1";
-                bool abortIfDownloadError = configParameters[Param.abortIfDownloadError].Value == "1";
-
-                if (useLocalCache)
-                {
-                    Logger.Log.Info($"Parameter {Param.useLocalCache} is set to true. All resources are fetched from local cache");
-                }
-                var (responseList, dataRetrievalStatus) 
-                    = GetDataAsync(
-                        felleskomponentUri, 
-                        uriPaths, 
-                        client, 
-                        useLocalCache, 
-                        abortIfDownloadError, 
-                        pageSize
-                    ).Result;
-
-                Logger.Log.Info("Get all resources ended");
                 if (abortIfDownloadError && dataRetrievalStatus != (int)DataRetrievalStatus.DownloadOK)
                 {
                     var message = $"Import is aborted. There were download errors and parameter '{Param.abortIfDownloadError}' is set to true";
                     Logger.Log.Info(message);
-                    var throwMessage = message + ". See MA log for further details";
-                    throw new FINTDownloadFailedException(throwMessage);
+                    throw new FINTDownloadFailedException(message + ". See MA log for further details");
                 }
-                if (dataRetrievalStatus == (int) DataRetrievalStatus.FileReadFailed)
+                if (dataRetrievalStatus == (int)DataRetrievalStatus.FileReadFailed)
                 {
                     var message = "Import is aborted. Reading from local cache failed for at least one endpoint";
                     Logger.Log.Info(message);
-                    var throwMessage = message + ". See MA log for further details";
-                    throw new DataFromLocalCacheFaildeException(throwMessage);
+                    throw new DataFromLocalCacheFaildeException(message + ". See MA log for further details");
                 }
-                var resourcesDict = new Dictionary<string, IEmbeddedResourceObject>();
-                foreach (var response in responseList)
-                {
-                    if (response != null && response.EmbeddedResources != null)
-                    {
-                        var entries = response.EmbeddedResources;
 
-                        foreach (var entry in entries)
-                        {
-                            if (entry.Links != null)
-                            {
-                                var links = entry.Links;
-                                if (links.TryGetValue(ResourceLink.self, out IEnumerable<ILinkObject> selfLink))
-                                {
-                                    var resourceUri = LinkToString(selfLink);
-                                    if (!(resourcesDict.ContainsKey(resourceUri)))
-                                    {
-                                        resourcesDict.Add(resourceUri, entry);
-                                    }
-                                }
-                                else
-                                {
-                                    var entryAsJson = JsonConvert.SerializeObject(entry);
-                                    Logger.Log.ErrorFormat("Resource with missing self link: {0}", entryAsJson);
-                                }
-                            }
-                        }
-                    }
-                }
-                return resourcesDict;
+                return resources;
             }
         }
 
-        static private async Task<(HalJsonParseResult[], int)> GetDataAsync(
-            string felleskomponentUri, 
-            List<string> uriPaths, 
-            IHalHttpClient client, 
-            bool useLocalCache, 
-            bool abortIfDownloadError,
-            int pageSize
-            )
-        {
-            Logger.Log.Info("GetDataAsync started");
-
-            IEnumerable<Task<(HalJsonParseResult, int)>> downloadTaskQuery =
-                    from uriPath in uriPaths select ProcessURLAsync(uriPath, felleskomponentUri, client, useLocalCache, abortIfDownloadError, pageSize);
-
-            Task<(HalJsonParseResult, int)>[] downloadTasks = downloadTaskQuery.ToArray();
-
-            (HalJsonParseResult parseResult, int dataRetrievalStatus)[] returnData = await Task.WhenAll(downloadTasks);
-
-            HalJsonParseResult[] parseResults = returnData.Select(element => element.parseResult).ToArray();
-
-            int dataRetrievalStatus;
-
-            if (returnData.All(element => element.dataRetrievalStatus == (int) DataRetrievalStatus.DownloadOK))
-            {
-                dataRetrievalStatus = (int)DataRetrievalStatus.DownloadOK;
-            }
-            else if (returnData.Any(element => element.dataRetrievalStatus == (int)DataRetrievalStatus.FileReadFailed))
-            {
-                dataRetrievalStatus = (int)DataRetrievalStatus.FileReadFailed;
-            }
-            else
-            {
-                dataRetrievalStatus = (int)DataRetrievalStatus.FileReadOK;
-            }
-
-            Logger.Log.Info("GetDataAsync ended");
-
-            return  (parseResults, dataRetrievalStatus);
-        }
-
-        static private async Task<(HalJsonParseResult, int)> ProcessURLAsync(
-            string uriPath, 
-            string felleskomponentUri, 
-            IHalHttpClient client, 
-            bool useLocalCache, 
-            bool abortIfDownloadError,
-            int pageSize
-            )
-        {
-            HalJsonParseResult result = null;
-            int dataRetrievalStatus = 0;
-
-            string jsonFolder = MAUtils.MAFolder;
-            string fileName = uriPath.Substring(1).Replace('/', '_');
-            string filePath = jsonFolder + "\\" + fileName + ".json";
-
-            if (useLocalCache)
-            {
-                if (File.Exists(filePath))
-                {
-                    Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                    result = GetDataFromFile(filePath);
-                }
-                else
-                {
-                    Logger.Log.InfoFormat("File {0} does not exist, no previous responses has been saved to disk", filePath);
-                }
-            }
-            else
-            {
-                string uriString = $"{felleskomponentUri}{uriPath}/?size={pageSize}";
-                Uri uri = new Uri(uriString);
-
-                Logger.Log.InfoFormat("Getting data from {0}", uriString);
-
-                try
-                {
-                    List<HalJsonParseResult> allPages = new List<HalJsonParseResult>();
-
-                    bool morePagesToRead = true;
-                    int currentPage = 0;
-
-
-                    while (morePagesToRead)
-                    {
-                        var httpResponse = await GetPageWithRetryAsync(client.HttpClient, uri);
-                        Logger.Log.InfoFormat("Page {0} for {1} data returned. Parsing json response", currentPage + 1, uriPath);
-
-                        var halJsonParser = new HalJsonParser();
-                        var pageResult = halJsonParser.Parse(httpResponse);
-
-                        if (pageResult != null)
-                        {
-                            allPages.Add(pageResult);
-
-                            var nextPage = GetNextPage(pageResult.Links);
-
-                            if (!string.IsNullOrEmpty(nextPage))
-                            {
-                                uri = new Uri(nextPage);
-                                Logger.Log.Info($"Next page url is: {nextPage}");
-                            }
-                            else
-                            {
-                                Logger.Log.Info($"Finished reading data from {felleskomponentUri}{uriPath}");
-                                morePagesToRead = false;
-                            }
-                        }
-                        else
-                        {
-                            Logger.Log.ErrorFormat("Page {0} returned null result", currentPage);
-                            break;
-                        }
-
-                        currentPage++;
-                    }
-                    if (allPages.Count > 0)
-                    {
-                        result = AggregatePagedResults(allPages);
-                        int totalItems = GetTotalItems(result);
-
-                        Logger.Log.InfoFormat("Successfully retrieved {0} pages with {1} total items",
-                            allPages.Count, totalItems);
-
-                        if (totalItems > 0)
-                        {
-                            Logger.Log.InfoFormat("Writing aggregated response to file {0}", filePath);
-                            var aggregatedJson = ConvertResultToJson(result);
-                            WriteDataToFile(filePath, aggregatedJson);
-
-                            Logger.Log.DebugFormat("Finished writing aggregated response to file {0}", filePath);
-                        }
-                    }
-                    else
-                    {
-                        Logger.Log.Error($"Data from {uri} returned O items. Trying to get data from local cache instead");
-                        if (File.Exists(filePath))
-                        {
-                            Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                            result = GetDataFromFile(filePath);
-                            if (result != null)
-                            {                                
-                                Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
-                            }
-                            else
-                            {
-                                Logger.Log.Error($"Reading from file {filePath} returned null");
-                                dataRetrievalStatus = (int)DataRetrievalStatus.FileReadFailed;
-                            }
-                        }
-                        else
-                        {
-                            Logger.Log.Error($"File {filePath} does not exist"); 
-                            dataRetrievalStatus = (int)DataRetrievalStatus.FileReadFailed;
-                        }
-                    }
-                }
-
-                catch (HalHttpRequestException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);                    
-                }
-                catch (HttpRequestException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
-                }
-                catch (TaskCanceledException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
-                }
-                catch (WebException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
-                }
-            }
-            return (result, dataRetrievalStatus);
-        }
-
-        private static async Task<string> GetPageWithRetryAsync(HttpClient client, Uri uri)
-        {
-            const int maxRetries = 5;
-            const int initialDelayMilliseconds = 1000;
-
-            for (int retry = 0; ; retry++)
-            {
-                int delayMilliseconds = initialDelayMilliseconds * (1 << retry);
-                bool retryRequestException = true;
-                try
-                {
-                    using (var response = await client.GetAsync(uri))
-                    {
-                        if (response.IsSuccessStatusCode)
-                        {
-                            return await response.Content.ReadAsStringAsync();
-                        }
-
-                        int statusCode = (int)response.StatusCode;
-                        bool transientStatus = statusCode == 408 || statusCode == 429 ||
-                            statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504;
-                        if (!transientStatus || retry == maxRetries)
-                        {
-                            retryRequestException = false;
-                            response.EnsureSuccessStatusCode();
-                        }
-
-                        Logger.Log.InfoFormat("Request to {0} returned HTTP {1}; retrying in {2} ms (retry {3} of {4})",
-                            uri, statusCode, delayMilliseconds, retry + 1, maxRetries);
-                    }
-                }
-                catch (HttpRequestException ex) when (retryRequestException && retry < maxRetries)
-                {
-                    Logger.Log.InfoFormat("Request to {0} failed: {1}; retrying in {2} ms (retry {3} of {4})",
-                        uri, ex.Message, delayMilliseconds, retry + 1, maxRetries);
-                }
-                catch (TaskCanceledException ex) when (retry < maxRetries)
-                {
-                    Logger.Log.InfoFormat("Request to {0} timed out: {1}; retrying in {2} ms (retry {3} of {4})",
-                        uri, ex.Message, delayMilliseconds, retry + 1, maxRetries);
-                }
-                catch (WebException ex) when (retry < maxRetries)
-                {
-                    Logger.Log.InfoFormat("Request to {0} failed: {1}; retrying in {2} ms (retry {3} of {4})",
-                        uri, ex.Message, delayMilliseconds, retry + 1, maxRetries);
-                }
-
-                await Task.Delay(delayMilliseconds);
-            }
-        }
-
-        private static string GetNextPage(IEnumerable<ILinkObject> links)
-        {
-            foreach (var link in links)
-            {
-                if (link.Rel == "next")
-                {
-                    return LinkToString(link);
-                }
-            }
-            return null;
-        }
-
-        // Helper method to aggregate multiple page results
-        private static HalJsonParseResult AggregatePagedResults(List<HalJsonParseResult> pages)
-        {
-            if (pages.Count == 1)
-                return pages[0];
-
-            var firstPage = pages[0];
-
-            var embeddedResources = new List<IEmbeddedResourceObject>();
-
-            foreach (var page in pages)
-            {
-                if (page.EmbeddedResources != null)
-                {
-                    foreach (var embeddedResource in page.EmbeddedResources)
-                    {
-                        embeddedResources.Add(embeddedResource);
-                    }
-                }
-
-            }
-            return new HalJsonParseResult(firstPage.Links, embeddedResources, firstPage.StateValues);
-        }
-
-        private static int GetTotalItems(HalJsonParseResult result)
-        {
-            int totalItems = 0;
-
-            foreach(IStateValue stateValue in result.StateValues)
-            {
-                if (stateValue.Name == "total_items")
-                {
-                    totalItems = Int32.Parse( stateValue.Value);
-                }
-            }
-            return totalItems;
-        }
-
-        private static JObject ConvertResultToJson(HalJsonParseResult result)
-        {
-            var json = new JObject();
-            var embeddedResources = new JArray();
-
-            foreach (var resourceObject in result.EmbeddedResources)
-            {
-                embeddedResources.Add(ConvertEmbeddedResourceToJson(resourceObject));
-            }
-
-            json["_embedded"] = new JObject
-            {
-                ["_entries"] = embeddedResources
-            };
-            json["_links"] = ConvertLinksToJson(result.Links);
-
-            foreach (var state in result.StateValues)
-            {
-                var value = ConvertStateValueToJson(state);
-                if (value != null)
-                {
-                    json[state.Name] = value;
-                }
-            }
-
-            return json;
-        }
-
-        private static JObject ConvertEmbeddedResourceToJson(IEmbeddedResourceObject resourceObject)
-        {
-            var resourceJson = new JObject();
-
-            foreach (var state in resourceObject.State.Values)
-            {
-                var value = ConvertStateValueToJson(state);
-                if (value != null)
-                {
-                    resourceJson[state.Name] = value;
-                }
-            }
-
-            if (resourceObject.Embedded != null && resourceObject.Embedded.Count > 0)
-            {
-                var embedded = new JObject();
-                foreach (var relation in resourceObject.Embedded)
-                {
-                    var resources = new JArray();
-                    foreach (var embeddedResource in relation.Value)
-                    {
-                        resources.Add(ConvertEmbeddedResourceToJson(embeddedResource));
-                    }
-                    embedded[relation.Key] = resources;
-                }
-                resourceJson["_embedded"] = embedded;
-            }
-
-            if (resourceObject.Links != null && resourceObject.Links.Count > 0)
-            {
-                resourceJson["_links"] = ConvertLinksToJson(resourceObject.Links.Values.SelectMany(links => links));
-            }
-
-            return resourceJson;
-        }
-
-        private static JObject ConvertLinksToJson(IEnumerable<ILinkObject> links)
-        {
-            var linksJson = new JObject();
-            foreach (var relation in links.GroupBy(link => link.Rel))
-            {
-                var relationLinks = new JArray();
-                foreach (var link in relation)
-                {
-                    relationLinks.Add(new JObject { ["href"] = link.Href.ToString() });
-                }
-                linksJson[relation.Key] = relationLinks;
-            }
-            return linksJson;
-        }
-
-        private static JToken ConvertStateValueToJson(IStateValue state)
-        {
-            JToken value;
-            switch (state.Type)
-            {
-                case "Object":
-                case "Array":
-                case "Integer":
-                case "Float":
-                    value = JToken.Parse(state.Value);
-                    break;
-                case "Boolean":
-                    value = new JValue(bool.Parse(state.Value));
-                    break;
-                case "Null":
-                    return null;
-                default:
-                    value = new JValue(state.Value);
-                    break;
-            }
-
-            return RemoveEmptyValues(value);
-        }
-
-        private static JToken RemoveEmptyValues(JToken value)
-        {
-            if (value is JObject jsonObject)
-            {
-                foreach (var property in jsonObject.Properties().ToList())
-                {
-                    var cleanedValue = RemoveEmptyValues(property.Value);
-                    if (cleanedValue == null)
-                    {
-                        property.Remove();
-                    }
-                    else
-                    {
-                        property.Value = cleanedValue;
-                    }
-                }
-
-                return jsonObject.Count == 0 ? null : jsonObject;
-            }
-
-            if (value is JArray jsonArray)
-            {
-                for (int i = jsonArray.Count - 1; i >= 0; i--)
-                {
-                    var cleanedValue = RemoveEmptyValues(jsonArray[i]);
-                    if (cleanedValue == null)
-                    {
-                        jsonArray.RemoveAt(i);
-                    }
-                    else
-                    {
-                        jsonArray[i] = cleanedValue;
-                    }
-                }
-
-                return jsonArray.Count == 0 ? null : jsonArray;
-            }
-
-            return value.Type == JTokenType.Null ? null : value;
-        }
-
-
-        private static (HalJsonParseResult, int) HandleRequestError(Uri uri, Exception ex, string filePath, bool abortIfDownloadError)
-        {
-            HalJsonParseResult result;
-            int readResult;
-            
-            var message = ex?.Message;
-            var exceptionType = ex?.GetType().ToString();
-            var innerexception = ex?.InnerException?.Message;
-            var errorMessage = $"Getting resource uri: {uri} failed with error type {exceptionType}. HTTP Message: {message}, Inner exception: {innerexception}";
-            Logger.Log.Error(errorMessage);
-
-            if (File.Exists(filePath))
-            {
-                Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                result = GetDataFromFile(filePath);
-                readResult = (int)DataRetrievalStatus.FileReadOK;
-                Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
-            }
-            else
-            {
-                readResult = (int)DataRetrievalStatus.FileReadFailed;
-                Logger.Log.Error($"File {filePath} does not exist");
-                result = null;
-            }            
-            return (result, readResult);
-
-        }
-
-        private static HalJsonParseResult GetDataFromFile(string filePath)
-        {
-            HalJsonParseResult result;
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                result = halJsonParser.Parse(resourceJson);
-            }
-            return result;
-        }
-
-        private static void WriteDataToFile(string filePath, object dataObject)
-        {
-            using (StreamWriter file = File.CreateText(filePath))
-            {
-                JsonSerializer serializer = new JsonSerializer();
-                serializer.Serialize(file, dataObject);
-            }
-        }
-
-        private void GetDataFromFile(string filePath, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
-        {
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                var result = halJsonParser.Parse(resourceJson);
-                var entries = result.EmbeddedResources;
-
-                foreach (var entry in entries)
-                {
-                    var resourceUri = LinkToString(entry.Links[ResourceLink.self]);
-
-                    if (!(resourcesDict.ContainsKey(resourceUri)))
-                    {
-                        resourcesDict.Add(resourceUri, entry);
-                    }
-                }
-            }
-        }
-        private void GetDataFromFile(string filePath, string felleskomponentUri, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
-        {
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                var result = halJsonParser.Parse(resourceJson);
-                var entries = result.EmbeddedResources;
-
-                foreach (var entry in entries)
-                {
-                    var resourceUri = GetSystemIdUri(entry, felleskomponentUri);
-
-                    if (!(resourcesDict.ContainsKey(resourceUri)))
-                    {
-                        resourcesDict.Add(resourceUri, entry);
-                    }
-                }
-            }
-        }
+        //private void GetDataFromFile(string filePath, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
+        //{
+        //    using (StreamReader reader = new StreamReader(filePath))
+        //    {
+        //        var resourceJson = reader.ReadToEnd();
+        //        var halJsonParser = new HalJsonParser();
+        //        var result = halJsonParser.Parse(resourceJson);
+        //        var entries = result.EmbeddedResources;
+
+        //        foreach (var entry in entries)
+        //        {
+        //            var resourceUri = LinkToString(entry.Links[ResourceLink.self]);
+
+        //            if (!(resourcesDict.ContainsKey(resourceUri)))
+        //            {
+        //                resourcesDict.Add(resourceUri, entry);
+        //            }
+        //        }
+        //    }
+        //}
+        //private void GetDataFromFile(string filePath, string felleskomponentUri, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
+        //{
+        //    using (StreamReader reader = new StreamReader(filePath))
+        //    {
+        //        var resourceJson = reader.ReadToEnd();
+        //        var halJsonParser = new HalJsonParser();
+        //        var result = halJsonParser.Parse(resourceJson);
+        //        var entries = result.EmbeddedResources;
+
+        //        foreach (var entry in entries)
+        //        {
+        //            var resourceUri = GetSystemIdUri(entry, felleskomponentUri);
+
+        //            if (!(resourcesDict.ContainsKey(resourceUri)))
+        //            {
+        //                resourcesDict.Add(resourceUri, entry);
+        //            }
+        //        }
+        //    }
+        //}
         #endregion
 
         #region private export methods

@@ -183,11 +183,9 @@ namespace VigoBAS.FINT.Edu
             public const string studyprogramme = "utdanningsprogram";
             public const string personalResource = "personalressurs";
             public const string studentRelationship = "elevforhold";
-
             public const string studentCategory = "kategori";
             public const string teachingRelationship = "undervisningsforhold";
             public const string employment = "arbeidsforhold";
-            public const string self = "self";
             public const string school = "skole";
             public const string schoolresource = "skoleressurs";
             public const string organization = "organisasjon";
@@ -201,6 +199,8 @@ namespace VigoBAS.FINT.Edu
             public const string eksamensform = "eksamensform";
             public const string termin = "termin";
             public const string skolear = "skolear";
+            public const string self = "self";
+            public const string next = "next";
         }
 
         public struct ClassType
