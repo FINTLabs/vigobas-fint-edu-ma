@@ -152,18 +152,23 @@ namespace VigoBAS.FINT.Edu
             int initialDelayMilliseconds = 1000
             )
         {
-            HalJsonParseResult result = null;
+            string resultAsString = string.Empty;
             int dataRetrievalStatus = 0;
 
             string fileName = uriPath.Substring(1).Replace('/', '_');
             string filePath = Path.Combine(_cacheFolder, fileName + ".json");
+
+            var halJsonParser = new HalJsonParser();
+            var halJsonParseResult = new HalJsonParseResult(new List<ILinkObject>(), new List<IEmbeddedResourceObject>(), new List<IStateValue>());
+
+            bool dataFromLocalCache = true;
 
             if (useLocalCache)
             {
                 if (File.Exists(filePath))
                 {
                     Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                    result = GetDataFromFile(filePath);
+                    resultAsString = GetDataFromFile(filePath);
                 }
                 else
                 {
@@ -186,8 +191,7 @@ namespace VigoBAS.FINT.Edu
                     {
                         var httpResponse = await GetPageWithRetryAsync(client.HttpClient, uri, maxRetries, initialDelayMilliseconds);
                         Logger.Log.InfoFormat("Page {0} for {1} data returned. Parsing json response", currentPage + 1, uriPath);
-
-                        var halJsonParser = new HalJsonParser();
+                        
                         var pageResult = halJsonParser.Parse(httpResponse);
                         if (pageResult != null)
                         {
@@ -215,14 +219,15 @@ namespace VigoBAS.FINT.Edu
 
                     if (allPages.Count > 0)
                     {
-                        result = AggregatePagedResults(allPages);
-                        int totalItems = GetTotalItems(result);
+                        halJsonParseResult = AggregatePagedResults(allPages);
+                        int totalItems = GetTotalItems(halJsonParseResult);
                         Logger.Log.InfoFormat("Successfully retrieved {0} pages with {1} total items", allPages.Count, totalItems);
 
                         if (totalItems > 0)
                         {
+                            dataFromLocalCache = false;
                             Logger.Log.InfoFormat("Writing aggregated response to file {0}", filePath);
-                            WriteDataToFile(filePath, ConvertResultToJson(result));
+                            WriteDataToFile(filePath, ConvertResultToJson(halJsonParseResult));
                             Logger.Log.DebugFormat("Finished writing aggregated response to file {0}", filePath);
                         }
                     }
@@ -232,8 +237,8 @@ namespace VigoBAS.FINT.Edu
                         if (File.Exists(filePath))
                         {
                             Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                            result = GetDataFromFile(filePath);
-                            if (result != null)
+                            resultAsString = GetDataFromFile(filePath);
+                            if (resultAsString != null)
                             {
                                 Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
                             }
@@ -252,23 +257,26 @@ namespace VigoBAS.FINT.Edu
                 }
                 catch (HalHttpRequestException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
+                    (resultAsString, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
                 }
                 catch (HttpRequestException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
+                    (resultAsString, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
                 }
                 catch (TaskCanceledException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
+                    (resultAsString, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
                 }
                 catch (WebException ex)
                 {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
+                    (resultAsString, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath);
                 }
             }
-
-            return (result, dataRetrievalStatus);
+            if (dataFromLocalCache)
+            {
+                halJsonParseResult = halJsonParser.Parse(resultAsString);
+            }
+            return (halJsonParseResult, dataRetrievalStatus);
         }
 
         internal async Task<string> GetPageWithRetryAsync(
@@ -512,43 +520,5 @@ namespace VigoBAS.FINT.Edu
             return value.Type == JTokenType.Null ? null : value;
         }
 
-        private static (HalJsonParseResult, int) HandleRequestError(Uri uri, Exception ex, string filePath)
-        {
-            var message = ex?.Message;
-            var exceptionType = ex?.GetType().ToString();
-            var innerexception = ex?.InnerException?.Message;
-            var errorMessage = $"Getting resource uri: {uri} failed with error type {exceptionType}. HTTP Message: {message}, Inner exception: {innerexception}";
-            Logger.Log.Error(errorMessage);
-
-            if (File.Exists(filePath))
-            {
-                Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                var result = GetDataFromFile(filePath);
-                Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
-                return (result, (int)DataRetrievalStatus.FileReadOK);
-            }
-
-            Logger.Log.Error($"File {filePath} does not exist");
-            return (null, (int)DataRetrievalStatus.FileReadFailed);
-        }
-
-        private static HalJsonParseResult GetDataFromFile(string filePath)
-        {
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                return halJsonParser.Parse(resourceJson);
-            }
-        }
-
-        private static void WriteDataToFile(string filePath, object dataObject)
-        {
-            using (StreamWriter file = File.CreateText(filePath))
-            {
-                JsonSerializer serializer = new JsonSerializer();
-                serializer.Serialize(file, dataObject);
-            }
-        }
     }
 }

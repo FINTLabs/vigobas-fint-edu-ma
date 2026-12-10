@@ -27,8 +27,8 @@ using FINT.Model.Utdanning.Utdanningsprogram;
 using FINT.Model.Utdanning.Vurdering;
 using HalClient.Net;
 using HalClient.Net.Parser;
-using IdentityModel;
-using IdentityModel.Client;
+using Duende.IdentityModel;
+using Duende.IdentityModel.Client;
 using Microsoft.MetadirectoryServices;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -3425,47 +3425,6 @@ namespace VigoBAS.FINT.Edu
                 return resources;
             }
         }
-
-        //private void GetDataFromFile(string filePath, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
-        //{
-        //    using (StreamReader reader = new StreamReader(filePath))
-        //    {
-        //        var resourceJson = reader.ReadToEnd();
-        //        var halJsonParser = new HalJsonParser();
-        //        var result = halJsonParser.Parse(resourceJson);
-        //        var entries = result.EmbeddedResources;
-
-        //        foreach (var entry in entries)
-        //        {
-        //            var resourceUri = LinkToString(entry.Links[ResourceLink.self]);
-
-        //            if (!(resourcesDict.ContainsKey(resourceUri)))
-        //            {
-        //                resourcesDict.Add(resourceUri, entry);
-        //            }
-        //        }
-        //    }
-        //}
-        //private void GetDataFromFile(string filePath, string felleskomponentUri, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
-        //{
-        //    using (StreamReader reader = new StreamReader(filePath))
-        //    {
-        //        var resourceJson = reader.ReadToEnd();
-        //        var halJsonParser = new HalJsonParser();
-        //        var result = halJsonParser.Parse(resourceJson);
-        //        var entries = result.EmbeddedResources;
-
-        //        foreach (var entry in entries)
-        //        {
-        //            var resourceUri = GetSystemIdUri(entry, felleskomponentUri);
-
-        //            if (!(resourcesDict.ContainsKey(resourceUri)))
-        //            {
-        //                resourcesDict.Add(resourceUri, entry);
-        //            }
-        //        }
-        //    }
-        //}
         #endregion
 
         #region private export methods

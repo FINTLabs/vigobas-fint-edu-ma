@@ -16,20 +16,22 @@
 //  You should have received a copy of the GNU Affero General Public License 
 //  along with this program.  If not, see https://www.gnu.org/licenses/.
 
+using FINT.Model.Felles.Kompleksedatatyper;
+using FINT.Model.Resource;
+using FINT.Model.Utdanning.Elev;
+using HalClient.Net.Parser;
+using Microsoft.MetadirectoryServices;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security;
-using System.Text.RegularExpressions;
 using System.Text;
-using HalClient.Net.Parser;
-using Newtonsoft.Json;
-using FINT.Model.Felles.Kompleksedatatyper;
-using FINT.Model.Utdanning.Elev;
-using static VigoBAS.FINT.Edu.Constants;
+using System.Text.RegularExpressions;
 using Vigo.Bas.ManagementAgent.Log;
-using FINT.Model.Resource;
+using static VigoBAS.FINT.Edu.Constants;
 
 namespace VigoBAS.FINT.Edu.Utilities
 {
@@ -352,6 +354,51 @@ namespace VigoBAS.FINT.Edu.Utilities
             DownloadOK,
             FileReadOK,
             FileReadFailed
+        }
+
+        public static (string result, int dataRetrievalStatus) HandleRequestError(Uri uri, Exception ex, string filePath)
+        {
+            var message = ex?.Message;
+            var exceptionType = ex?.GetType().ToString();
+            var innerexception = ex?.InnerException?.Message;
+            var errorMessage = $"Getting resource uri: {uri} failed with error type {exceptionType}. HTTP Message: {message}, Inner exception: {innerexception}";
+            Logger.Log.Error(errorMessage);
+
+            if (File.Exists(filePath))
+            {
+                Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
+                var result = GetDataFromFile(filePath);
+                Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
+                return (result, (int)DataRetrievalStatus.FileReadOK);
+            }
+
+            Logger.Log.Error($"File {filePath} does not exist");
+            return (null, (int)DataRetrievalStatus.FileReadFailed);
+        }
+        public static string GetFilePathLocalCache(string fileName)
+        {
+            string jsonFolder = MAUtils.MAFolder;
+            string filePath = jsonFolder + "\\" + fileName + ".json";
+            return filePath;
+        }
+
+        public static string GetDataFromFile(string filePath)
+        {
+            string result;
+
+            using (StreamReader reader = new StreamReader(filePath))
+            {
+                result = reader.ReadToEnd();
+            }
+            return result;
+        }
+        public static void WriteDataToFile(string filePath, object dataObject)
+        {
+            using (StreamWriter file = File.CreateText(filePath))
+            {
+                JsonSerializer serializer = new JsonSerializer();
+                serializer.Serialize(file, dataObject);
+            }
         }
 
         public static (DateTime? Start, DateTime? Slutt) GetElevGyldighetsperiode(
