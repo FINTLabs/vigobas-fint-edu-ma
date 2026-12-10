@@ -92,9 +92,9 @@ namespace VigoBAS.FINT.Edu.Tests
             var requestedName = new AssemblyName(args.Name).Name;
             var packageRelativePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                ["System.Text.Json"] = "packages\\System.Text.Json.10.0.14\\lib\\net462\\System.Text.Json.dll",
-                ["System.Text.Encodings.Web"] = "packages\\System.Text.Encodings.Web.10.0.14\\lib\\net462\\System.Text.Encodings.Web.dll",
-                ["Microsoft.Bcl.AsyncInterfaces"] = "packages\\Microsoft.Bcl.AsyncInterfaces.10.0.14\\lib\\net462\\Microsoft.Bcl.AsyncInterfaces.dll",
+                ["System.Text.Json"] = "packages\\System.Text.Json.11.0.1\\lib\\net462\\System.Text.Json.dll",
+                ["System.Text.Encodings.Web"] = "packages\\System.Text.Encodings.Web.11.0.1\\lib\\net462\\System.Text.Encodings.Web.dll",
+                ["Microsoft.Bcl.AsyncInterfaces"] = "packages\\Microsoft.Bcl.AsyncInterfaces.11.0.1\\lib\\net462\\Microsoft.Bcl.AsyncInterfaces.dll",
                 ["System.Memory"] = "packages\\System.Memory.4.6.3\\lib\\net462\\System.Memory.dll",
                 ["System.Buffers"] = "packages\\System.Buffers.4.6.1\\lib\\net462\\System.Buffers.dll",
                 ["System.Runtime.CompilerServices.Unsafe"] = "packages\\System.Runtime.CompilerServices.Unsafe.6.1.2\\lib\\net462\\System.Runtime.CompilerServices.Unsafe.dll"
@@ -140,7 +140,17 @@ namespace VigoBAS.FINT.Edu.Tests
             public void Dispose()
             {
                 _listener.Stop();
-                _serveRequestTask.Wait(TimeSpan.FromSeconds(2));
+                try
+                {
+                    _serveRequestTask.GetAwaiter().GetResult();
+                }
+                catch (Exception ex) when (ex is HttpListenerException || ex is ObjectDisposedException || ex is SocketException)
+                {
+                }
+                finally
+                {
+                    _listener.Close();
+                }
             }
 
             private async Task ServeSingleRequestAsync(HttpStatusCode statusCode, string jsonBody)
@@ -162,7 +172,7 @@ namespace VigoBAS.FINT.Edu.Tests
                         await output.FlushAsync().ConfigureAwait(false);
                     }
                 }
-                catch (Exception ex) when (ex is ObjectDisposedException || ex is SocketException)
+                catch (Exception ex) when (ex is HttpListenerException || ex is ObjectDisposedException || ex is SocketException)
                 {
                 }
             }

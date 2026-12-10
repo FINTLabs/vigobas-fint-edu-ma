@@ -52,7 +52,7 @@ namespace VigoBAS.FINT.Edu.Tests
 
             using (var client = new HttpClient(handler))
             {
-                await Assert.ThrowsExceptionAsync<HttpRequestException>(
+                await Assert.ThrowsExactlyAsync<HttpRequestException>(
                     () => provider.GetPageWithRetryAsync(client, RequestUri, 5, 1000));
 
                 Assert.AreEqual(1, handler.RequestCount);
@@ -97,7 +97,7 @@ namespace VigoBAS.FINT.Edu.Tests
 
             using (var client = new HttpClient(handler))
             {
-                await Assert.ThrowsExceptionAsync<HttpRequestException>(
+                await Assert.ThrowsExactlyAsync<HttpRequestException>(
                     () => provider.GetPageWithRetryAsync(client, RequestUri, 5, 1000));
 
                 Assert.AreEqual(6, handler.RequestCount);
