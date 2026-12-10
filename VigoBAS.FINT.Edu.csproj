@@ -70,17 +70,17 @@
     <Reference Include="FINT.Model.Felles, Version=4.0.0.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>packages\FINT.Model.Felles.4.0.0\lib\netstandard2.0\FINT.Model.Felles.dll</HintPath>
     </Reference>
-    <Reference Include="FINT.Model.Resource, Version=1.2.0.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>packages\FINT.Model.Resource.1.2.0\lib\netstandard1.4\FINT.Model.Resource.dll</HintPath>
+    <Reference Include="FINT.Model.Resource, Version=2.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\FINT.Model.Resource.2.0.0\lib\netstandard2.0\FINT.Model.Resource.dll</HintPath>
     </Reference>
-    <Reference Include="FINT.Model.Resource.Administrasjon, Version=3.21.10.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>packages\FINT.Model.Resource.Administrasjon.3.21.10\lib\netstandard1.4\FINT.Model.Resource.Administrasjon.dll</HintPath>
+    <Reference Include="FINT.Model.Resource.Administrasjon, Version=4.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\FINT.Model.Resource.Administrasjon.4.0.0\lib\netstandard2.0\FINT.Model.Resource.Administrasjon.dll</HintPath>
     </Reference>
-    <Reference Include="FINT.Model.Resource.Felles, Version=3.21.10.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>packages\FINT.Model.Resource.Felles.3.21.10\lib\netstandard1.4\FINT.Model.Resource.Felles.dll</HintPath>
+    <Reference Include="FINT.Model.Resource.Felles, Version=4.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\FINT.Model.Resource.Felles.4.0.0\lib\netstandard2.0\FINT.Model.Resource.Felles.dll</HintPath>
     </Reference>
-    <Reference Include="FINT.Model.Resource.Utdanning, Version=3.21.10.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>packages\FINT.Model.Resource.Utdanning.3.21.10\lib\netstandard1.4\FINT.Model.Resource.Utdanning.dll</HintPath>
+    <Reference Include="FINT.Model.Resource.Utdanning, Version=4.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\FINT.Model.Resource.Utdanning.4.0.0\lib\netstandard2.0\FINT.Model.Resource.Utdanning.dll</HintPath>
     </Reference>
     <Reference Include="FINT.Model.Utdanning, Version=4.0.0.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>packages\FINT.Model.Utdanning.4.0.0\lib\netstandard2.0\FINT.Model.Utdanning.dll</HintPath>
@@ -126,8 +126,7 @@
       <HintPath>packages\Microsoft.Extensions.Primitives.7.0.0\lib\net462\Microsoft.Extensions.Primitives.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.MetadirectoryServicesEx, Version=4.1.4.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>lib\Microsoft.MetadirectoryServicesEx.dll</HintPath>
+      <HintPath>packages\Microsoft.MetadirectoryServicesEx.4.3.1935\lib\Microsoft.MetadirectoryServicesEx.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.Win32.Primitives, Version=4.0.2.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
       <HintPath>Packages\Microsoft.Win32.Primitives.4.3.0\lib\net46\Microsoft.Win32.Primitives.dll</HintPath>
@@ -138,7 +137,7 @@
       <HintPath>packages\Newtonsoft.Json.13.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
     </Reference>
     <Reference Include="Newtonsoft.Json.Bson, Version=1.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
-      <HintPath>packages\Newtonsoft.Json.Bson.1.0.2\lib\net45\Newtonsoft.Json.Bson.dll</HintPath>
+      <HintPath>packages\Newtonsoft.Json.Bson.1.0.3\lib\net45\Newtonsoft.Json.Bson.dll</HintPath>
     </Reference>
     <Reference Include="PhoneNumbers, Version=9.0.42.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>packages\libphonenumber-csharp.9.0.42\lib\netstandard2.0\PhoneNumbers.dll</HintPath>
@@ -269,8 +268,7 @@
     </Reference>
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Runtime.Serialization.Formatters, Version=4.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
-      <HintPath>Packages\System.Runtime.Serialization.Formatters.4.3.0\lib\net46\System.Runtime.Serialization.Formatters.dll</HintPath>
-      <Private>True</Private>
+      <HintPath>packages\System.Runtime.Serialization.Formatters.4.3.0\lib\net46\System.Runtime.Serialization.Formatters.dll</HintPath>
       <Private>True</Private>
     </Reference>
     <Reference Include="System.Runtime.Serialization.Primitives, Version=4.1.2.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
@@ -355,6 +353,7 @@
     <Compile Include="Factories\EduSubjectFactory.cs" />
     <Compile Include="Factories\EksamensgruppeFactory.cs" />
     <Compile Include="Factories\ElevFactory.cs" />
+    <Compile Include="Factories\ElevforholdFactory.cs" />
     <Compile Include="Factories\ElevforholdResourceFactory.cs" />
     <Compile Include="Factories\ElevJsonFactory.cs" />
     <Compile Include="Factories\ElevResourceFactory.cs" />

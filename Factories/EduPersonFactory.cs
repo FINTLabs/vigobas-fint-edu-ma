@@ -26,13 +26,14 @@ using System;
 using System.Collections.Generic;
 using VigoBAS.FINT.Edu.Utilities;
 using static VigoBAS.FINT.Edu.Constants;
+using static VigoBAS.FINT.Edu.Utilities.Tools;
 
 namespace VigoBAS.FINT.Edu
 {
     class EduPersonFactory
     {
         //public static EduPerson Create (Person person, Elev student, string groupUri)
-        public static EduPerson Create(string systemIdUri, Person person, Elev student, string orgId)
+        public static EduPerson Create(string systemIdUri, Person person, Elev student, List<ElevforholdResource> elevforholdList, string orgId)
         {
             var elevnummer = student.Elevnummer.Identifikatorverdi;
             var brukernavn = student?.Brukernavn?.Identifikatorverdi;
@@ -80,7 +81,7 @@ namespace VigoBAS.FINT.Edu
             var kategoriOgSkole = new List<string>();
             var eksamensdatoer = new List<string>();
 
-
+            var (elevGyldighetsperiodeStart, elevGyldighetsperiodeSlutt) = GetElevGyldighetsperiode(elevforholdList);
 
             return new EduPerson
             {
@@ -108,6 +109,8 @@ namespace VigoBAS.FINT.Edu
                 ElevSystemId = systemId,
                 ElevKontaktinformasjonEpostadresse = epostadresse,
                 ElevKontaktinformasjonMobiltelfonnummer = mobilnummer,
+                ElevGyldighetsperiodeStart = elevGyldighetsperiodeStart?.ToString(dateFormat),
+                ElevGyldighetsperiodeSlutt = elevGyldighetsperiodeSlutt?.ToString(dateFormat),
 
                 ElevforholdKlasse = basisgruppemedlemskap,
                 ElevforholdKontaktlarergruppe = kontaktlarergruppemedlemskap,

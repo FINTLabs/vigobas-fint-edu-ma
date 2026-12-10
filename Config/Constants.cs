@@ -276,6 +276,8 @@ namespace VigoBAS.FINT.Edu
             public const string ElevFeidenavn = "ElevFeidenavn";
             public const string ElevKontaktinformasjonEpostadresse = "ElevKontaktinformasjonEpostadresse";
             public const string ElevKontaktinformasjonMobiltelefonnummer = "ElevKontaktinformasjonMobiltelefonnummer";
+            public const string ElevGyldighetsperiodeStart = "ElevGyldighetsperiodeStart";
+            public const string ElevGyldighetsperiodeSlutt = "ElevGyldighetsperiodeSlutt";
             public const string PersonBilde = "PersonBilde";
             public const string PersonFodselsdato = "PersonFodselsdato";
             public const string PersonFodselsnummer = "PersonFodselsnummer";

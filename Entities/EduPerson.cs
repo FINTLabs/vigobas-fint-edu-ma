@@ -167,7 +167,14 @@ namespace VigoBAS.FINT.Edu
             {
                 csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.ElevKontaktinformasjonMobiltelefonnummer,ElevKontaktinformasjonMobiltelfonnummer));
             }
-
+            if (!string.IsNullOrEmpty(ElevGyldighetsperiodeStart))
+            {
+                csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.ElevGyldighetsperiodeStart, ElevGyldighetsperiodeStart));
+            }
+            if (!string.IsNullOrEmpty(ElevGyldighetsperiodeSlutt))
+            {
+                csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.ElevGyldighetsperiodeSlutt, ElevGyldighetsperiodeSlutt));
+            }
             if (!string.IsNullOrEmpty(PersonBilde))
             {
                 csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.PersonBilde,PersonBilde));
