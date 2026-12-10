@@ -49,11 +49,11 @@ namespace VigoBAS.FINT.Edu
             string periodeSlutt = null;
             if (elevforholdResource.Gyldighetsperiode !=null)
             {
-                periodeStart = elevforholdResource.Gyldighetsperiode.Start.ToString();
+                periodeStart = elevforholdResource.Gyldighetsperiode.Start.ToString(dateFormat);
 
                 if (elevforholdResource.Gyldighetsperiode.Slutt != null)
                 {
-                    periodeSlutt = elevforholdResource.Gyldighetsperiode.Slutt.ToString();
+                    periodeSlutt = elevforholdResource.Gyldighetsperiode?.Slutt?.ToString(dateFormat);
                 }                
             }
 
