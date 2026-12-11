@@ -16,7 +16,7 @@ Version 1.7.0 is the first public versjon. For older versions see: https://vigob
   * EduGroup.GruppeBasisgruppeListe -> EduGroup.GruppeKlasseListe
  
 ### Redirection of assembly versions
-It may be neccary to do redirects of assembly(dll) versions. This is done in the miiserver.exe.config file located in the \Synchronization Service\Bin folder. 
+It may be neseccary to do redirects of assembly(dll) versions. This is done in the miiserver.exe.config file located in the \Synchronization Service\Bin folder. 
 A list of redirects is located here: https://github.com/FINTLabs/vigobas-fint-edu-ma/blob/master/Config/ConfigRuntime.xml
 
 ## Version 2.1.0-RC1
