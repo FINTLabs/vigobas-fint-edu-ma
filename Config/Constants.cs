@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Web;
 
 
 namespace VigoBAS.FINT.Edu
@@ -57,6 +58,9 @@ namespace VigoBAS.FINT.Edu
             public const string idpUri = "IdpUri";
             public const string felleskomponentUri = "Uri felleskomponent";
             public const string httpClientTimeout = "Http Client Timeout (minutter)";
+            public const string pageSize = "Max Page Size";
+            public const string initialDelayMilliseconds = "Initial Delay Retry (millisekunder)";
+            public const string maxRetries = "Max Retries";
             public const string organisasjonsnummer = "Organisasjonsnummer";
             public const string organisasjonsIdTopOrgElement = "OrganisasjonsId som representerer organisasjon";
             public const string schoolnumbersToImport = "Skoler som skal importeres";
@@ -98,6 +102,9 @@ namespace VigoBAS.FINT.Edu
             public const string xClient = "test";
             public const string scope = "fint-client";
             public const string httpClientTimeout = "2";
+            public const string pageSize = "10000";
+            public const string initialDelayMilliseconds = "1000";
+            public const string maxRetries = "5";
             public const string felleskomponentUri = "https://play-with-fint.felleskomponent.no";
             public const string accessTokenUri = "https://namidp01.rogfk.no/nidp/oauth/nam/token";
             public const string utdanningElevPersonUri = "/utdanning/elev/person";
@@ -181,11 +188,9 @@ namespace VigoBAS.FINT.Edu
             public const string studyprogramme = "utdanningsprogram";
             public const string personalResource = "personalressurs";
             public const string studentRelationship = "elevforhold";
-
             public const string studentCategory = "kategori";
             public const string teachingRelationship = "undervisningsforhold";
             public const string employment = "arbeidsforhold";
-            public const string self = "self";
             public const string school = "skole";
             public const string schoolresource = "skoleressurs";
             public const string organization = "organisasjon";
@@ -199,6 +204,8 @@ namespace VigoBAS.FINT.Edu
             public const string eksamensform = "eksamensform";
             public const string termin = "termin";
             public const string skolear = "skolear";
+            public const string self = "self";
+            public const string next = "next";
         }
 
         public struct ClassType
@@ -269,6 +276,8 @@ namespace VigoBAS.FINT.Edu
             public const string ElevFeidenavn = "ElevFeidenavn";
             public const string ElevKontaktinformasjonEpostadresse = "ElevKontaktinformasjonEpostadresse";
             public const string ElevKontaktinformasjonMobiltelefonnummer = "ElevKontaktinformasjonMobiltelefonnummer";
+            public const string ElevGyldighetsperiodeStart = "ElevGyldighetsperiodeStart";
+            public const string ElevGyldighetsperiodeSlutt = "ElevGyldighetsperiodeSlutt";
             public const string PersonBilde = "PersonBilde";
             public const string PersonFodselsdato = "PersonFodselsdato";
             public const string PersonFodselsnummer = "PersonFodselsnummer";

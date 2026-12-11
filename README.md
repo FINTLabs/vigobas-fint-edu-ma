@@ -6,6 +6,8 @@ Management Agent for Microsoft Identity Manager (MIM). Syncs educational data wi
 
 Version 1.7.0 is the first public versjon. For older versions see: https://vigobas.vigoiks.no/VigoBAS/systemdokumentasjon/releasenotes/ 
 
+FINT import page downloads retry transient network failures, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 responses up to three times, waiting 1, 2, and 4 seconds between attempts. Other HTTP errors and exhausted retries use the existing download error and local-cache handling.
+
 ### Agent changes 2.X.Y compared with version 1.X.Y
 * Program area groups are not imported to connector space
 * Only subject referenced by study or exam groups are imported to connector space

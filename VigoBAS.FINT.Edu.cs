@@ -27,8 +27,8 @@ using FINT.Model.Utdanning.Utdanningsprogram;
 using FINT.Model.Utdanning.Vurdering;
 using HalClient.Net;
 using HalClient.Net.Parser;
-using IdentityModel;
-using IdentityModel.Client;
+using Duende.IdentityModel;
+using Duende.IdentityModel.Client;
 using Microsoft.MetadirectoryServices;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -164,7 +164,9 @@ namespace VigoBAS.FINT.Edu
 
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateLabelParameter("HTTP klientinnstillinger"));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.httpClientTimeout, String.Empty, FintValue.httpClientTimeout));
-
+                    configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.pageSize, String.Empty, FintValue.pageSize));
+                    configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.initialDelayMilliseconds, String.Empty, FintValue.initialDelayMilliseconds));
+                    configParametersDefinitions.Add(ConfigParameterDefinition.CreateStringParameter(Param.maxRetries, String.Empty, FintValue.maxRetries));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.useLocalCache, false));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.abortIfDownloadError, true));
                     configParametersDefinitions.Add(ConfigParameterDefinition.CreateCheckBoxParameter(Param.abortIfResourceTypeEmpty, true));
@@ -270,6 +272,8 @@ namespace VigoBAS.FINT.Edu
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevFeidenavn, AttributeType.String, AttributeOperation.ImportExport));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevKontaktinformasjonEpostadresse, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevKontaktinformasjonMobiltelefonnummer, AttributeType.String, AttributeOperation.ImportOnly));
+            eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevGyldighetsperiodeStart, AttributeType.String, AttributeOperation.ImportOnly));
+            eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.ElevGyldighetsperiodeSlutt, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.PersonBilde, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.PersonFodselsdato, AttributeType.String, AttributeOperation.ImportOnly));
             eduPerson.Attributes.Add(SchemaAttribute.CreateSingleValuedAttribute(CSAttribute.PersonFodselsnummer, AttributeType.String, AttributeOperation.ImportOnly));
@@ -451,8 +455,8 @@ namespace VigoBAS.FINT.Edu
             var undervisningsforholdUri = FintValue.utdanningElevUndervisningsforholdUri;
             //var medlemskapUri = DefaultValue.utdanningElevMedlemskapUri;
             var skoleressursUri = FintValue.utdanningElevSkoleressursUri;
-            var basisgruppeUri = FintValue.utdanningElevKlasseUri;
-            var basisgruppeMedlemskapUri = FintValue.utdanningElevKlasseMedlemskapUri;
+            var klasseUri = FintValue.utdanningElevKlasseUri;
+            var klasseMedlemskapUri = FintValue.utdanningElevKlasseMedlemskapUri;
             var kontaktlarergruppeUri = FintValue.utdanningElevKontaktlarergruppeUri;
             var kontaktlarergruppeMedlemskapUri = FintValue.utdanningElevKontaktlarergruppeMedlemskapUri;
             var undervisningsgruppeUri = FintValue.utdanningTimeplanUndervisningsgruppeUri;
@@ -495,15 +499,20 @@ namespace VigoBAS.FINT.Edu
             var examGroupsIsVisible = examCategoriesToImportList != null && ExamgroupsShouldBeVisible(examgroupsVisibleFromDate, examgroupsVisibleToDate);
 
             var componentList = new List<string>() {  elevPersonUri, elevUri, elevforholdUri, undervisningsforholdUri,
-                                                skoleressursUri, basisgruppeUri,  kontaktlarergruppeUri,
+                                                skoleressursUri, klasseUri,  kontaktlarergruppeUri,
                                                 undervisningsgruppeUri, fagUri, arstrinnUri, utdanningsprogramUri, programomradeUri, 
-                                                basisgruppeMedlemskapUri, kontaktlarergruppeMedlemskapUri, undervisningsgruppeMedlemskapUri,
+                                                klasseMedlemskapUri, kontaktlarergruppeMedlemskapUri, undervisningsgruppeMedlemskapUri,
                                                 programomradeMedlemskapUri, 
                                                 skoleUri, ansattPersonUri, personalRessursUri, arbeidsforholdUri, organisasjonselementUri};
-
-            var groupResourceUris = new List<string>() { basisgruppeUri, kontaktlarergruppeUri,
+            
+            var groupResourceUris = new List<string>() { klasseUri, kontaktlarergruppeUri,
                                                 undervisningsgruppeUri, eksamensgruppeUri };
 
+            /*
+            var componentList = new List<string>() { skoleressursUri, klasseUri };
+
+            var groupResourceUris = new List<string>() { klasseUri };
+            */
             if (examGroupsIsVisible)
             {
                 componentList.Add(eksamensgruppeMedlemskapUri);
@@ -599,7 +608,17 @@ namespace VigoBAS.FINT.Edu
                                         }
                                     case FintValue.utdanningVurderingEksamensgruppeUri:
                                         {
-                                            if (examGroupsIsVisible && GroupHasValidExamCategory(gruppeResource, examCategoriesToImportList))
+                                            if (!GroupHasValidExamCategory(gruppeResource, examCategoriesToImportList))
+                                            {
+                                                Logger.Log.Debug($"Eksamensgruppe {uriKey} does not have a exam catecory that should be imported");
+                                                break;
+                                            }
+                                            if (!ExamGroupHasExamDate(gruppeResource))
+                                            {
+                                                Logger.Log.Info($"Eksamensgruppe {uriKey} does not have a exam date set");
+                                                break;
+                                            }
+                                            if (examGroupsIsVisible)
                                             {
                                                 _eksamensgruppeDict.Add(uriKey, gruppeResource);
                                             }
@@ -1484,6 +1503,18 @@ namespace VigoBAS.FINT.Edu
             return new OpenImportConnectionResults();
         }
 
+        private bool ExamGroupHasExamDate(IEmbeddedResourceObject gruppeResource)
+        {
+            if (gruppeResource.State.TryGetValue(FintAttribute.eksamensdato, out IStateValue eksamensdatoValue))
+            {
+                if (!String.IsNullOrEmpty(eksamensdatoValue.Value))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private bool GroupHasValidExamCategory(IEmbeddedResourceObject gruppeResource, string[] examCategoriesToImport)
         {   
             if (gruppeResource.Links.TryGetValue(ResourceLink.eksamensform, out IEnumerable<ILinkObject> eksamensformLink))
@@ -1508,7 +1539,7 @@ namespace VigoBAS.FINT.Edu
 
                 if (periode != null)
                 {
-                    Logger.Log.Info($"{urikey} has a valid period: {periode.Start} - {periode.Slutt}");
+                    Logger.Log.Debug($"{urikey} has a valid period: {periode.Start} - {periode.Slutt}");
                     periodeDict.Add(urikey, periode);
                 }
                 else
@@ -1522,8 +1553,12 @@ namespace VigoBAS.FINT.Edu
         {
             if (resourceDict.TryGetValue(uriKey, out IEmbeddedResourceObject membershipResource))
             {                 
-                if (MembershipIsValid(uriKey, membershipResource, dayBeforeStudentStarts, dayBeforeStudentEnds))
+                if (isExamGroupMembership || MembershipIsValid(uriKey, membershipResource, dayBeforeStudentStarts, dayBeforeStudentEnds))
                 {
+                    if (isExamGroupMembership)
+                    {
+                        Logger.Log.Debug($"{uriKey} is an examgroup membership, therefore valid");
+                    }
                     if (membershipResource.Links.TryGetValue(groupRelation, out IEnumerable<ILinkObject> groupLink))
                     {
                         var groupUri = LinkToString(groupLink);
@@ -1905,7 +1940,7 @@ namespace VigoBAS.FINT.Edu
                     }
                     catch (Exception e)
                     {
-                        Logger.Log.ErrorFormat("UpdateResourceIdMappingDict: Inconsistent self links. Adding key {0} and value {1} to dictionary failed. Error message {2}", selfUri, idUri, e.Message);
+                        Logger.Log.DebugFormat("UpdateResourceIdMappingDict: Inconsistent self links. Adding key {0} and value {1} to dictionary failed. Error message {2}", selfUri, idUri, e.Message);
                     }
                 }
             }
@@ -2380,6 +2415,48 @@ namespace VigoBAS.FINT.Edu
 
             var student = new Elev();
             student = ElevFactory.Create(studentData.State);
+
+            var elevforholdList = new List<ElevforholdResource>();
+            var studentDataLinks = studentData.Links;
+
+            if (studentDataLinks.TryGetValue(ResourceLink.studentRelationship, out IEnumerable< ILinkObject > studentRelationshipLinks))
+            {
+                List<string> studentRelationshipUris = LinksToStringList(studentRelationshipLinks);
+
+                foreach (var studentRelationshipUri in studentRelationshipUris)
+                {
+                   if (_elevforholdDict.TryGetValue(studentRelationshipUri, out IEmbeddedResourceObject elevforholdObject))
+                    {
+                        var studentRelationship = ElevforholdResourceFactory.Create(elevforholdObject);
+
+                        if (studentRelationship.Links.TryGetValue(ResourceLink.studentCategory, out List<Link> categoryList ))
+                        {
+                            var studentCategory = LinkToString(categoryList).Split('/').Last().ToLower();
+
+                            if (!string.IsNullOrEmpty(studentCategory) && !studentCategory.Equals("privatist"))
+                            {
+                                elevforholdList.Add(studentRelationship);
+                            }
+                            else if (string.IsNullOrEmpty(studentCategory))
+                            {
+                                Logger.Log.InfoFormat("{0} is missing student category", studentRelationshipUri);
+                            }
+                            else
+                            {
+                                Logger.Log.InfoFormat("{0} has student category 'privatist' and is not used for calculating student start and end date", studentRelationshipUri);
+                            }
+
+                            if (!importedObjectsDict.TryGetValue(studentRelationshipUri, out ImportListItem dummyValue))
+                            {
+                                Logger.Log.InfoFormat("Adding new eduStudentRelationship to CS with anchor: {0}", studentRelationshipUri);
+                                var eduStudentRelationship = CreateEduStudentRelationship(studentRelationshipUri, studentRelationship);
+                                importedObjectsDict.Add(studentRelationshipUri, new ImportListItem { eduStudentRelationship = eduStudentRelationship });
+                            }
+                        }                        
+                    }
+                }
+            }
+
             var person = new Person();
             if (personData != null)
             {
@@ -2387,7 +2464,7 @@ namespace VigoBAS.FINT.Edu
             }
 
             var eduPerson = new EduPerson();
-            eduPerson = EduPersonFactory.Create(studentUri, person, student, orgUri);
+            eduPerson = EduPersonFactory.Create(studentUri, person, student, elevforholdList, orgUri);
 
             var eduPersonSSN = eduPerson.PersonFodselsnummer;
             if (!ssnToSystemId.TryGetValue(eduPersonSSN, out string eduPersonSystemId))
@@ -2413,6 +2490,43 @@ namespace VigoBAS.FINT.Edu
                 returnedResourceUri = eduPersonSystemId;
             }
             return returnedResourceUri;
+
+        }
+
+        private EduStudentRelationship CreateEduStudentRelationship(string studentRelationshipUri, ElevforholdResource studentRelationshipResource)
+        {
+            var programmeareaUri = string.Empty;
+
+                if (studentRelationshipResource.Links.TryGetValue(ResourceLink.programmeareaMembership, out List<Link> programmeareaMembershipLinks))
+                    {
+                    string programmeareaMembershipUri = LinkToString(programmeareaMembershipLinks);
+                    if (_programomradeMedlemskapDict.TryGetValue(programmeareaMembershipUri, out IEmbeddedResourceObject programmeareaMembershipObject))
+                    {
+                        if (programmeareaMembershipObject.Links.TryGetValue(ResourceLink.programmearea, out IEnumerable<ILinkObject> programAreaLink))
+                        {
+                            programmeareaUri = LinkToString(programAreaLink);
+                            Logger.Log.DebugFormat("Program area membership {0} is linked to program area {1}", programmeareaMembershipUri, programmeareaUri);
+                        }
+                        else
+                        {
+                            Logger.Log.ErrorFormat("Program area membership {0} is missing program area link", programmeareaMembershipUri);
+                        }
+                    }
+                }
+                else
+                {
+                    Logger.Log.InfoFormat("Student relationship {0} is missing program area membership link", studentRelationshipUri);
+                }
+                return EduStudentRelationshipFactory.Create(
+                    studentRelationshipUri,
+                    //newEduRescourceUri,
+                    //schoolUri,
+                    //studentCategoryUri,
+                    programmeareaUri,
+                    studentRelationshipResource
+                    //_programomradeMedlemskapDict                    
+                    );
+                //importedObjectsDict.Add(studentRelationshipUri, new ImportListItem { eduStudentRelationship = eduStudentRelationship });
 
         }
 
@@ -2514,47 +2628,14 @@ namespace VigoBAS.FINT.Edu
                                 if (!string.IsNullOrEmpty(newEduRescourceUri))
                                 {
                                     var programmeareaUri = string.Empty;
-                                    var studentRelationshipResource = new ElevforholdResource();
-                                    studentRelationshipResource = ElevforholdResourceFactory.Create(studentRelationShipData);
-
-                                    if (!importedObjectsDict.TryGetValue(studentRelationshipUri, out ImportListItem dummyStudentRelationship))
-                                    {
-                                        if (studentRelationShipLinks.TryGetValue(ResourceLink.programmeareaMembership, out IEnumerable<ILinkObject> programmeareaMembershipLink))
-                                        {
-                                            string programmeareaMembershipUri = LinkToString(programmeareaMembershipLink);
-                                            if (_programomradeMedlemskapDict.TryGetValue(programmeareaMembershipUri, out IEmbeddedResourceObject programmeareaMembershipObject))
-                                            {
-                                                if (programmeareaMembershipObject.Links.TryGetValue(ResourceLink.programmearea, out IEnumerable<ILinkObject> programAreaLink))
-                                                {
-                                                    programmeareaUri = LinkToString(programAreaLink);
-                                                    Logger.Log.DebugFormat("Program area membership {0} is linked to program area {1}", programmeareaMembershipUri, programmeareaUri);
-                                                }
-                                                else
-                                                {
-                                                    Logger.Log.ErrorFormat("Program area membership {0} is missing program area link", programmeareaMembershipUri);
-                                                }
-                                            }
-                                        }
-                                        else
-                                        {
-                                            Logger.Log.InfoFormat("Student relationship {0} is missing program area membership link", studentRelationshipUri);
-                                        }
-                                        var eduStudentRelationship = EduStudentRelationshipFactory.Create(
-                                            studentRelationshipUri, 
-                                            newEduRescourceUri, 
-                                            schoolUri, 
-                                            studentCategoryUri, 
-                                            programmeareaUri,
-                                            studentRelationshipResource);
-                                        importedObjectsDict.Add(studentRelationshipUri, new ImportListItem { eduStudentRelationship = eduStudentRelationship });
-                                    }
-
                                     bool isMainSchool = false;
 
-                                    if (studentRelationShipData.State.TryGetValue(FintAttribute.hovedskole, out IStateValue hovedskoleValue))
+                                    if (importedObjectsDict.TryGetValue(studentRelationshipUri, out ImportListItem studentRelationshipItem))
                                     {
-                                        isMainSchool = Convert.ToBoolean(hovedskoleValue.Value);
+                                        programmeareaUri = studentRelationshipItem.eduStudentRelationship?.ElevforholdProgramomrade;                                        
+                                        isMainSchool = studentRelationshipItem.eduStudentRelationship.ElevforholdHovedskole.GetValueOrDefault(false);
                                     }
+                                    //TODO: Reimplement this feature
                                     //    if (false)
                                     //    {
                                     //        AddStudentToProgrammeAreaGroup(
@@ -2565,6 +2646,7 @@ namespace VigoBAS.FINT.Edu
                                     //            );
                                     //    }
                                     //}
+
                                     AddMembershipOrgUnitAndEduEntitementInfo(
                                         newEduRescourceUri,
                                         relationshipType,
@@ -3141,51 +3223,44 @@ namespace VigoBAS.FINT.Edu
         {
             var grepCodeDict = new Dictionary<string, Grepkode>();
 
-            foreach (var grepType in grepTypes)
+            foreach (string grepType in grepTypes)
             {
-                var grepUrl = grepBaseDataUrl + grepType;
+                Uri grepUrl = new Uri(grepBaseDataUrl + grepType);
+                string grepResponse = String.Empty;
+                int dataRetrievalStatus;
+
+                string fileName = "grepkoder_" + grepType;
+                string filePath = GetFilePathLocalCache(fileName);
                 try
                 {
                     Logger.Log.InfoFormat("Trying to get grepcodes from {0}", grepUrl);
-                    var grepResponse = grepHttpClient.GetStringAsync(grepUrl).Result;
+                    grepResponse = grepHttpClient.GetStringAsync(grepUrl).Result;
 
-                    var grepCodeList = JsonConvert.DeserializeObject<List<Grepkode>>(grepResponse);
-
-                    foreach (var grepkode in grepCodeList)
-                    {
-                        var uri = grepkode.Uri;
-                        grepCodeDict.Add(uri, grepkode);
-                        //Logger.Log.DebugFormat("Uri:{0}, grepkode: {1}", uri, grepkode.Kode);
-                    }
+                    Logger.Log.InfoFormat("Writing response to file {0}", filePath);
+                    WriteDataToFile(filePath, JToken.Parse(grepResponse));
                 }
-                catch (AggregateException aggregateEx)
+                catch (HttpRequestException ex)
                 {
-                    aggregateEx.Handle(e =>
-                    {
-                        if (e is HttpRequestException ex)
-                        {
-                            var message = ex?.Message;
-                            var exceptionType = ex?.GetType().ToString();
-                            var innerexception = ex?.InnerException?.Message;
-                            var errorMessage = $"Getting grepcodes from {grepUrl} failed with error type {exceptionType}. Message: {message}, Inner exception: {innerexception}";
-                            Logger.Log.ErrorFormat(errorMessage);
-                            Logger.Log.ErrorFormat("Import is aborted");
-                            throw new GrepCodeDownloadException(errorMessage);
-                        }
-                        return false;
-                    });
+                    (grepResponse, dataRetrievalStatus) = HandleRequestError(grepUrl, ex, filePath);
+                }
+                catch (WebException ex)
+                {
+                    (grepResponse, dataRetrievalStatus) = HandleRequestError(grepUrl, ex, filePath);
                 }
                 catch (Exception ex)
                 {
-                    var message = ex?.Message;
-                    var exceptionType = ex?.GetType().ToString();
-                    var innerexception = ex?.InnerException?.Message;
-                    var errorMessage = $"Getting grepcodes from {grepUrl} failed with error type {exceptionType}. Message: {message}, Inner exception: {innerexception}";
-                    Logger.Log.ErrorFormat(errorMessage);
-                    Logger.Log.ErrorFormat("Import is aborted");
-                    throw new GrepCodeDownloadException(errorMessage);
+                    (grepResponse, dataRetrievalStatus) = HandleRequestError(grepUrl, ex, filePath);
+                }
+                var grepCodeList = JsonConvert.DeserializeObject<List<Grepkode>>(grepResponse);
+
+                foreach (var grepkode in grepCodeList)
+                {
+                    var uri = grepkode.Uri;
+                    grepCodeDict.Add(uri, grepkode);
+                    //Logger.Log.DebugFormat("Uri:{0}, grepkode: {1}", uri, grepkode.Kode);
                 }
             }
+
             return grepCodeDict;
         }
 
@@ -3304,329 +3379,50 @@ namespace VigoBAS.FINT.Edu
             var password = Decrypt(configParameters[Param.password].SecureValue);
             var scope = configParameters[Param.scope].Value;
             var xOrgId = configParameters[Param.assetId].Value;
-            //var xClient = configParameters[Param.xClient].Value;
             var felleskomponentUri = configParameters[Param.felleskomponentUri].Value;
             var httpClientTimeout = Double.Parse(configParameters[Param.httpClientTimeout].Value);
+            var pageSize = Int16.Parse(configParameters[Param.pageSize].Value);
+            var maxRetries = Int16.Parse(configParameters[Param.maxRetries].Value);
+            var initialDelayMilliseconds = Int16.Parse(configParameters[Param.initialDelayMilliseconds].Value);
+            bool useLocalCache = configParameters[Param.useLocalCache].Value == "1";
+            bool abortIfDownloadError = configParameters[Param.abortIfDownloadError].Value == "1";
 
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-
             var bearerToken = GetBearenToken(accessTokenUri, clientId, clientSecret, username, password, scope);
-
-            var parser = new HalJsonParser();
-            var factory = new HalHttpClientFactory(parser);
+            var factory = new HalHttpClientFactory(new HalJsonParser());
 
             using (var client = factory.CreateClient())
             {
                 client.HttpClient.SetBearerToken(bearerToken);
-
                 client.HttpClient.DefaultRequestHeaders.Add(HttpHeader.X_Org_Id, xOrgId);
-                //client.HttpClient.DefaultRequestHeaders.Add(HttpHeader.X_Client, xClient);
-
                 client.HttpClient.Timeout = TimeSpan.FromMinutes(httpClientTimeout);
 
-                //Logger.Log.InfoFormat("Getting lastupdated timestamps for all resources");
-                //var lastUpdatedTimeStamps = GetLastUpdatedTimestamps(client.HttpClient, felleskomponentUri, uriPaths);
+                var provider = new FintApiDataProvider(MAUtils.MAFolder);
+                var (resources, dataRetrievalStatus) = provider.GetResources(
+                    felleskomponentUri,
+                    uriPaths,
+                    client,
+                    useLocalCache,
+                    abortIfDownloadError,
+                    pageSize,
+                    maxRetries,
+                    initialDelayMilliseconds
+                    );
 
-                //var jsonFolder = MAUtils.MAFolder;
-                //var filePath = jsonFolder + "\\lastUpdated.json";
-
-                //using (StreamWriter file = File.CreateText(filePath))
-                //{
-                //    JsonSerializer serializer = new JsonSerializer();
-                //    serializer.Serialize(file, lastUpdatedTimeStamps);
-                //}
-
-                Logger.Log.Info("Get all resources started");
-
-                bool useLocalCache = configParameters[Param.useLocalCache].Value == "1";
-                bool abortIfDownloadError = configParameters[Param.abortIfDownloadError].Value == "1";
-
-                if (useLocalCache)
-                {
-                    Logger.Log.Info($"Parameter {Param.useLocalCache} is set to true. All resources are fetched from local cache");
-                }
-                var (responseList, dataRetrievalStatus) = GetDataAsync(felleskomponentUri, uriPaths, client, useLocalCache, abortIfDownloadError).Result;
-
-                Logger.Log.Info("Get all resources ended");
                 if (abortIfDownloadError && dataRetrievalStatus != (int)DataRetrievalStatus.DownloadOK)
                 {
                     var message = $"Import is aborted. There were download errors and parameter '{Param.abortIfDownloadError}' is set to true";
                     Logger.Log.Info(message);
-                    var throwMessage = message + ". See MA log for further details";
-                    throw new FINTDownloadFailedException(throwMessage);
+                    throw new FINTDownloadFailedException(message + ". See MA log for further details");
                 }
-                if (dataRetrievalStatus == (int) DataRetrievalStatus.FileReadFailed)
+                if (dataRetrievalStatus == (int)DataRetrievalStatus.FileReadFailed)
                 {
                     var message = "Import is aborted. Reading from local cache failed for at least one endpoint";
                     Logger.Log.Info(message);
-                    var throwMessage = message + ". See MA log for further details";
-                    throw new DataFromLocalCacheFaildeException(throwMessage);
-                }
-                var resourcesDict = new Dictionary<string, IEmbeddedResourceObject>();
-                foreach (var response in responseList)
-                {
-                    if (response != null && response.EmbeddedResources != null)
-                    {
-                        var entries = response.EmbeddedResources;
-
-                        foreach (var entry in entries)
-                        {
-                            if (entry.Links != null)
-                            {
-                                var links = entry.Links;
-                                if (links.TryGetValue(ResourceLink.self, out IEnumerable<ILinkObject> selfLink))
-                                {
-                                    var resourceUri = LinkToString(selfLink);
-                                    if (!(resourcesDict.ContainsKey(resourceUri)))
-                                    {
-                                        resourcesDict.Add(resourceUri, entry);
-                                    }
-                                }
-                                else
-                                {
-                                    var entryAsJson = JsonConvert.SerializeObject(entry);
-                                    Logger.Log.ErrorFormat("Resource with missing self link: {0}", entryAsJson);
-                                }
-                            }
-                        }
-                    }
-                }
-                return resourcesDict;
-            }
-        }
-
-        static private async Task<(HalJsonParseResult[], int)> GetDataAsync(string felleskomponentUri, List<string> uriPaths, IHalHttpClient client, bool useLocalCache, bool abortIfDownloadError)
-        {
-            Logger.Log.Info("GetDataAsync started");
-
-            IEnumerable<Task<(HalJsonParseResult, int)>> downloadTaskQuery =
-                    from uriPath in uriPaths select ProcessURLAsync(uriPath, felleskomponentUri, client, useLocalCache, abortIfDownloadError);
-
-            Task<(HalJsonParseResult, int)>[] downloadTasks = downloadTaskQuery.ToArray();
-
-            (HalJsonParseResult parseResult, int dataRetrievalStatus)[] returnData = await Task.WhenAll(downloadTasks);
-
-            HalJsonParseResult[] parseResults = returnData.Select(element => element.parseResult).ToArray();
-
-            int dataRetrievalStatus;
-
-            if (returnData.All(element => element.dataRetrievalStatus == (int) DataRetrievalStatus.DownloadOK))
-            {
-                dataRetrievalStatus = (int)DataRetrievalStatus.DownloadOK;
-            }
-            else if (returnData.Any(element => element.dataRetrievalStatus == (int)DataRetrievalStatus.FileReadFailed))
-            {
-                dataRetrievalStatus = (int)DataRetrievalStatus.FileReadFailed;
-            }
-            else
-            {
-                dataRetrievalStatus = (int)DataRetrievalStatus.FileReadOK;
-            }
-
-            Logger.Log.Info("GetDataAsync ended");
-
-            return  (parseResults, dataRetrievalStatus);
-        }
-
-        static private async Task<(HalJsonParseResult, int)> ProcessURLAsync(string uriPath, string felleskomponentUri, IHalHttpClient client, bool useLocalCache, bool abortIfDownloadError)
-        {
-            HalJsonParseResult result = null;
-            int dataRetrievalStatus = 0;
-
-            string jsonFolder = MAUtils.MAFolder;
-            string fileName = uriPath.Substring(1).Replace('/', '_');
-            string filePath = jsonFolder + "\\" + fileName + ".json";
-
-            if (useLocalCache)
-            {
-                if (File.Exists(filePath))
-                {
-                    Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                    result = GetDataFromFile(filePath);
-                }
-                else
-                {
-                    Logger.Log.InfoFormat("File {0} does not exist, no previous responses has been saved to disk", filePath);
-                }
-            }
-            else
-            {
-                string uriString = felleskomponentUri + uriPath;
-                Uri uri = new Uri(uriString);
-
-                Logger.Log.InfoFormat("Getting data from {0}", uriString);
-                try
-                {
-                    //var sizeUri = uriString + "/cache/size";
-
-                    //string response = await client.HttpClient.GetStringAsync(sizeUri);
-                    //var totalItems = JsonConvert.DeserializeObject<CacheSize>(response).Size;
-
-                    var httpResponse = await client.HttpClient.GetStringAsync(uri);
-
-                    Logger.Log.Info($"Data from {uri} returned. Parsing json response");
-                    var halJsonParser = new HalJsonParser();
-                    result = halJsonParser.Parse(httpResponse);
-
-                    var totalItems = GetTotalItems(result.StateValues);
-
-                    //Logger.Log.InfoFormat("Data from {0} returned with {1} items", uri.ToString(), totalItems.ToString());
-
-                    if (totalItems > 0)
-                    {
-                        Logger.Log.InfoFormat("Writing response to file {0}", filePath);
-                        var httpResponseAsJson = JObject.Parse(httpResponse);
-
-                        WriteDataToFile(filePath, httpResponseAsJson);
-
-                        Logger.Log.DebugFormat("Finished writing response to file {0}", filePath);
-                    }
-                    else
-                    {
-                        Logger.Log.Error($"Data from {uri} returned O items. Trying to get data from local cache instead");
-                        if (File.Exists(filePath))
-                        {
-                            Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                            result = GetDataFromFile(filePath);
-                            if (result != null)
-                            {                                
-                                Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
-                            }
-                            else
-                            {
-                                Logger.Log.Error($"Reading from file {filePath} returned null");
-                                dataRetrievalStatus = (int)DataRetrievalStatus.FileReadFailed;
-                            }
-                        }
-                        else
-                        {
-                            Logger.Log.Error($"File {filePath} does not exist"); 
-                            dataRetrievalStatus = (int)DataRetrievalStatus.FileReadFailed;
-                        }
-                    }
+                    throw new DataFromLocalCacheFaildeException(message + ". See MA log for further details");
                 }
 
-                catch (HalHttpRequestException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);                    
-                }
-                catch (HttpRequestException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
-                }
-                catch (TaskCanceledException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
-                }
-                catch (WebException ex)
-                {
-                    (result, dataRetrievalStatus) = HandleRequestError(uri, ex, filePath, abortIfDownloadError);
-                }
-            }
-            return (result, dataRetrievalStatus);
-        }
-
-        private static int GetTotalItems(IEnumerable<IStateValue> stateValues)
-        {
-            int totalItems = 0;
-
-            foreach(IStateValue stateValue in stateValues)
-            {
-                if (stateValue.Name == "total_items")
-                {
-                    totalItems = Int32.Parse( stateValue.Value);
-                }
-            }
-            return totalItems;
-        }
-
-        private static (HalJsonParseResult, int) HandleRequestError(Uri uri, Exception ex, string filePath, bool abortIfDownloadError)
-        {
-            HalJsonParseResult result;
-            int readResult;
-            
-            var message = ex?.Message;
-            var exceptionType = ex?.GetType().ToString();
-            var innerexception = ex?.InnerException?.Message;
-            var errorMessage = $"Getting resource uri: {uri} failed with error type {exceptionType}. HTTP Message: {message}, Inner exception: {innerexception}";
-            Logger.Log.Error(errorMessage);
-
-            if (File.Exists(filePath))
-            {
-                Logger.Log.InfoFormat("Getting last saved response from file {0}", filePath);
-                result = GetDataFromFile(filePath);
-                readResult = (int)DataRetrievalStatus.FileReadOK;
-                Logger.Log.DebugFormat("Finished getting last saved response from file {0}", filePath);
-            }
-            else
-            {
-                readResult = (int)DataRetrievalStatus.FileReadFailed;
-                Logger.Log.Error($"File {filePath} does not exist");
-                result = null;
-            }            
-            return (result, readResult);
-
-        }
-
-        private static HalJsonParseResult GetDataFromFile(string filePath)
-        {
-            HalJsonParseResult result;
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                result = halJsonParser.Parse(resourceJson);
-            }
-            return result;
-        }
-
-        private static void WriteDataToFile(string filePath, object dataObject)
-        {
-            using (StreamWriter file = File.CreateText(filePath))
-            {
-                JsonSerializer serializer = new JsonSerializer();
-                serializer.Serialize(file, dataObject);
-            }
-        }
-
-        private void GetDataFromFile(string filePath, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
-        {
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                var result = halJsonParser.Parse(resourceJson);
-                var entries = result.EmbeddedResources;
-
-                foreach (var entry in entries)
-                {
-                    var resourceUri = LinkToString(entry.Links[ResourceLink.self]);
-
-                    if (!(resourcesDict.ContainsKey(resourceUri)))
-                    {
-                        resourcesDict.Add(resourceUri, entry);
-                    }
-                }
-            }
-        }
-        private void GetDataFromFile(string filePath, string felleskomponentUri, ref Dictionary<string, IEmbeddedResourceObject> resourcesDict)
-        {
-            using (StreamReader reader = new StreamReader(filePath))
-            {
-                var resourceJson = reader.ReadToEnd();
-                var halJsonParser = new HalJsonParser();
-                var result = halJsonParser.Parse(resourceJson);
-                var entries = result.EmbeddedResources;
-
-                foreach (var entry in entries)
-                {
-                    var resourceUri = GetSystemIdUri(entry, felleskomponentUri);
-
-                    if (!(resourcesDict.ContainsKey(resourceUri)))
-                    {
-                        resourcesDict.Add(resourceUri, entry);
-                    }
-                }
+                return resources;
             }
         }
         #endregion
@@ -4225,27 +4021,35 @@ namespace VigoBAS.FINT.Edu
 
         private string GetBearenToken(string accessTokenUri, string clientId, string clientSecret, string username, string password, string scope)
         {
-
-            var tokenClient = new HttpClient();
-            var tokenResponse = tokenClient.RequestTokenAsync(new TokenRequest
+            try
             {
-                Address = accessTokenUri,
+                var tokenClient = new HttpClient();
+                var tokenResponse = tokenClient.RequestTokenAsync(new TokenRequest
+                {
+                    Address = accessTokenUri,
 
-                ClientId = clientId,
-                ClientSecret = clientSecret,
-                GrantType = OidcConstants.GrantTypes.Password,
+                    ClientId = clientId,
+                    ClientSecret = clientSecret,
+                    GrantType = OidcConstants.GrantTypes.Password,
 
-                Parameters =
+                    Parameters =
                 {
                     { OidcConstants.TokenRequest.UserName, username },
                     { OidcConstants.TokenRequest.Password, password },
                     { OidcConstants.TokenRequest.Scope, scope }
                 }
-            }).Result;
+                }).Result;
 
-            var bearerToken = tokenResponse.AccessToken;
+                var bearerToken = tokenResponse.AccessToken;
 
-            return bearerToken;
+                return bearerToken;
+            }
+            catch (Exception ex)
+            {
+                Logger.Log.ErrorFormat("Getting bearer token failed. Exception: {0}", ex.Message);
+                throw new FINTGetBearerTokenException("Getting bearer token failed. See MA log for further details", ex);
+            }
+            
         }
 
         private IHalHttpResponseMessage InvokeRequest(string method, string uriString, JObject json, IHalHttpClient client)

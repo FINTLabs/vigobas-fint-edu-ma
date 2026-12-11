@@ -39,6 +39,8 @@ namespace VigoBAS.FINT.Edu
         public string ElevKontaktinformasjonEpostadresse { get; set; }
         public string ElevKontaktinformasjonMobiltelfonnummer { get; set; }
         public string ElevSystemId { get; set; }
+        public string ElevGyldighetsperiodeStart { get; set; }
+        public string ElevGyldighetsperiodeSlutt { get; set; }
 
         // Fint Person        
         public string PersonBilde { get; set; }
@@ -165,7 +167,14 @@ namespace VigoBAS.FINT.Edu
             {
                 csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.ElevKontaktinformasjonMobiltelefonnummer,ElevKontaktinformasjonMobiltelfonnummer));
             }
-
+            if (!string.IsNullOrEmpty(ElevGyldighetsperiodeStart))
+            {
+                csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.ElevGyldighetsperiodeStart, ElevGyldighetsperiodeStart));
+            }
+            if (!string.IsNullOrEmpty(ElevGyldighetsperiodeSlutt))
+            {
+                csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.ElevGyldighetsperiodeSlutt, ElevGyldighetsperiodeSlutt));
+            }
             if (!string.IsNullOrEmpty(PersonBilde))
             {
                 csentry.AttributeChanges.Add(AttributeChange.CreateAttributeAdd(CSAttribute.PersonBilde,PersonBilde));
