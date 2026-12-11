@@ -3,7 +3,7 @@
   <assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">
     <dependentAssembly>
       <assemblyIdentity name="Microsoft.MetadirectoryServicesEx" publicKeyToken="31bf3856ad364e35" />
-      <bindingRedirect oldVersion="3.3.0.0-4.7.2.0" newVersion="Manager 4.7.2.0" />
+      <bindingRedirect oldVersion="3.3.0.0-4.1.4.0" newVersion="Manager 4.1.4.0" />
     </dependentAssembly>
     <dependentAssembly>
       <assemblyIdentity name="Newtonsoft.Json" publicKeyToken="30ad4fe6b2a6aeed" culture="neutral" />
