@@ -401,6 +401,7 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Config\ConfigRuntime.xml" />
     <Content Include="lib\Microsoft.MetadirectoryServicesEx.dll" />
   </ItemGroup>
   <ItemGroup>

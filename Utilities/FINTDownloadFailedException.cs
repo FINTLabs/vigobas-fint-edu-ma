@@ -27,4 +27,17 @@ namespace VigoBAS.FINT.Edu.Utilities
         {
         }
     }
+
+    class FINTGetBearerTokenException : Exception
+    {
+        public FINTGetBearerTokenException(string message)
+            : base(message)
+        {
+        }
+
+        public FINTGetBearerTokenException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
+    }
 }

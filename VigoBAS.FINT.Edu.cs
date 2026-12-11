@@ -4021,27 +4021,35 @@ namespace VigoBAS.FINT.Edu
 
         private string GetBearenToken(string accessTokenUri, string clientId, string clientSecret, string username, string password, string scope)
         {
-
-            var tokenClient = new HttpClient();
-            var tokenResponse = tokenClient.RequestTokenAsync(new TokenRequest
+            try
             {
-                Address = accessTokenUri,
+                var tokenClient = new HttpClient();
+                var tokenResponse = tokenClient.RequestTokenAsync(new TokenRequest
+                {
+                    Address = accessTokenUri,
 
-                ClientId = clientId,
-                ClientSecret = clientSecret,
-                GrantType = OidcConstants.GrantTypes.Password,
+                    ClientId = clientId,
+                    ClientSecret = clientSecret,
+                    GrantType = OidcConstants.GrantTypes.Password,
 
-                Parameters =
+                    Parameters =
                 {
                     { OidcConstants.TokenRequest.UserName, username },
                     { OidcConstants.TokenRequest.Password, password },
                     { OidcConstants.TokenRequest.Scope, scope }
                 }
-            }).Result;
+                }).Result;
 
-            var bearerToken = tokenResponse.AccessToken;
+                var bearerToken = tokenResponse.AccessToken;
 
-            return bearerToken;
+                return bearerToken;
+            }
+            catch (Exception ex)
+            {
+                Logger.Log.ErrorFormat("Getting bearer token failed. Exception: {0}", ex.Message);
+                throw new FINTGetBearerTokenException("Getting bearer token failed. See MA log for further details", ex);
+            }
+            
         }
 
         private IHalHttpResponseMessage InvokeRequest(string method, string uriString, JObject json, IHalHttpClient client)
