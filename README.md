@@ -14,8 +14,13 @@ Version 1.7.0 is the first public versjon. For older versions see: https://vigob
   * EduPerson.ElevforholdBasisgruppe -> EduPerson.ElevforholdKlasse
   * EduStudentRelationship.ElevforholdBasisgruppeRef -> EduStudentRelationship.ElevforholdKlasseRef
   * EduGroup.GruppeBasisgruppeListe -> EduGroup.GruppeKlasseListe
+ 
+### Redirection of assembly versions
+It may be neccary to do redirects of assembly(dll) versions. This is done in the miiserver.exe.config file located in the \Synchronization Service\Bin folder. 
+A list of redirects is located here: https://github.com/FINTLabs/vigobas-fint-edu-ma/blob/master/Config/ConfigRuntime.xml
 
 ## Version 2.1.0-RC1
+Released on 2026-12-11
 * Support for paging and retry logic with exponential backoff on FINT import
 * Local caching of grep codes
 * Gyldighetsperiode on elev EduPerson 
