@@ -39,11 +39,15 @@ jobs:
         run: echo "::set-output name=YEAR::$(date +'%Y')"
         shell: bash
 
-      - name: Set assembly info       
+      - name: Set assembly info
+        env:
+          RELEASE_TAG: ${{ steps.get_tag.outputs.ID }}
+          YEAR: ${{ steps.get_year.outputs.YEAR }}
         run: |
-          sed -i -E "s/(AssemblyVersion[(]\").*(\"[)])/\1${{steps.get_tag.outputs.ID}}\2/"  ./AssemblyInfo.cs
-          sed -i -E "s/(AssemblyFileVersion[(]\").*(\"[)])/\1${{steps.get_tag.outputs.ID}}\2/"  ./AssemblyInfo.cs
-          sed -i -E "s/(AssemblyCopyright[(]\"Copyright ).*( Vigo IKS)/\1${{steps.get_year.outputs.YEAR}}\2/"  ./AssemblyInfo.cs
+          ASSEMBLY_VERSION="${RELEASE_TAG%%-*}.0"
+          sed -i -E "s/(AssemblyVersion[(]\").*(\"[)])/\1${ASSEMBLY_VERSION}\2/" ./AssemblyInfo.cs
+          sed -i -E "s/(AssemblyFileVersion[(]\").*(\"[)])/\1${ASSEMBLY_VERSION}\2/" ./AssemblyInfo.cs
+          sed -i -E "s/(AssemblyCopyright[(]\"Copyright ).*( Novri IKS)/\1${YEAR}\2/" ./AssemblyInfo.cs
         shell: bash
         
       - name: Build Solution
