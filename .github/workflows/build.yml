@@ -19,18 +19,12 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v1
 
-      - name: Setup NuGet
-        uses: NuGet/setup-nuget@v1.0.5
-
-      - name: Navigate to Workspace
-        run: cd $GITHUB_WORKSPACE
-
-      - name: Restore Packages
-        run: nuget restore VigoBAS.FINT.Edu.sln
-
-      - name: Build Solution
+      - name: Restore and Build Solution
         run: |
-          msbuild.exe VigoBAS.FINT.Edu.sln /p:platform="Any CPU" /p:Configuration="Release"
+          msbuild.exe VigoBAS.FINT.Edu.sln /restore /p:RestorePackagesConfig=true /p:NuGetAuditMode=all /p:Configuration=Release /p:Platform="Any CPU"
+
+      - name: Run Tests
+        run: dotnet test Tests/VigoBAS.FINT.Edu.Tests.csproj --configuration Release --no-build --no-restore
       
       - name: Upload a Build Artifact
         uses: actions/upload-artifact@v4.6.2
