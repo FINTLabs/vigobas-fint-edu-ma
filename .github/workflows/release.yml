@@ -54,20 +54,28 @@ jobs:
       - name: Restore Packages
         run: nuget restore VigoBAS.FINT.Edu.sln
 
-      - name: Get year
-        id: get_year
-        run: echo "::set-output name=YEAR::$(date +'%Y')"
-        shell: bash
-
       - name: Set assembly info
         env:
           RELEASE_TAG: ${{ steps.get_tag.outputs.ID }}
-          YEAR: ${{ steps.get_year.outputs.YEAR }}
         run: |
+          set -euo pipefail
+          YEAR=$(date +'%Y')
           ASSEMBLY_VERSION="${RELEASE_TAG%%-*}.0"
           sed -i -E "s/(AssemblyInformationalVersion[(]\").*(\"[)])/\1${RELEASE_TAG}\2/" ./AssemblyInfo.cs
           sed -i -E "s/(AssemblyFileVersion[(]\").*(\"[)])/\1${ASSEMBLY_VERSION}\2/" ./AssemblyInfo.cs
           sed -i -E "s/(AssemblyCopyright[(]\"Copyright ).*( Novari IKS)/\1${YEAR}\2/" ./AssemblyInfo.cs
+
+          verify_attribute() {
+            local expected="[assembly: $1(\"$2\")]"
+            if ! sed 's/\r$//' ./AssemblyInfo.cs | grep -Fx -- "$expected"; then
+              echo "::error file=AssemblyInfo.cs::Expected $expected"
+              exit 1
+            fi
+          }
+
+          verify_attribute AssemblyInformationalVersion "$RELEASE_TAG"
+          verify_attribute AssemblyFileVersion "$ASSEMBLY_VERSION"
+          verify_attribute AssemblyCopyright "Copyright $YEAR Novari IKS"
         shell: bash
         
       - name: Build Solution
