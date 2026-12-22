@@ -38,7 +38,7 @@ jobs:
           echo "ID=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
         shell: bash
 
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ steps.get_tag.outputs.ID }}
 
