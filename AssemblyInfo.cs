@@ -31,7 +31,7 @@ using System.Runtime.CompilerServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Novari IKS")]
 [assembly: AssemblyProduct("VIGO-BAS")]
-[assembly: AssemblyCopyright("Copyright 2025 Novari IKS")]
+[assembly: AssemblyCopyright("Copyright 2026 Novari IKS")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
@@ -47,8 +47,8 @@ using System.Runtime.CompilerServices;
 // by using the '*' as shown below:
 
 //[assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.2.3-beta")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyInformationalVersion("2.1.0-RC2")]
 
 
 //
