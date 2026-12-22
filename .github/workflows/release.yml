@@ -65,9 +65,9 @@ jobs:
           YEAR: ${{ steps.get_year.outputs.YEAR }}
         run: |
           ASSEMBLY_VERSION="${RELEASE_TAG%%-*}.0"
-          sed -i -E "s/(AssemblyVersion[(]\").*(\"[)])/\1${ASSEMBLY_VERSION}\2/" ./AssemblyInfo.cs
+          sed -i -E "s/(AssemblyInformationalVersion[(]\").*(\"[)])/\1${RELEASE_TAG}\2/" ./AssemblyInfo.cs
           sed -i -E "s/(AssemblyFileVersion[(]\").*(\"[)])/\1${ASSEMBLY_VERSION}\2/" ./AssemblyInfo.cs
-          sed -i -E "s/(AssemblyCopyright[(]\"Copyright ).*( Novri IKS)/\1${YEAR}\2/" ./AssemblyInfo.cs
+          sed -i -E "s/(AssemblyCopyright[(]\"Copyright ).*( Novari IKS)/\1${YEAR}\2/" ./AssemblyInfo.cs
         shell: bash
         
       - name: Build Solution
