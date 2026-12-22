@@ -96,7 +96,7 @@ jobs:
         with:
           name: vigobas-fint-edu-ma
       - name: Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3.1.0
         with:
           tag_name: ${{ needs.build.outputs.release_tag }}
           files: vigobas-fint-edu-ma-*.zip
