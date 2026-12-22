@@ -14,7 +14,7 @@ Use [ConfigRuntime.xml](Config/ConfigRuntime.xml) to merge the assembly redirect
 
 ## FINT import
 
-FINT import page downloads retry transient network failures, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 responses up to three times, waiting 1, 2, and 4 seconds between attempts. Other HTTP errors and exhausted retries use the existing download error and local-cache handling.
+FINT import page downloads retry transient network failures, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 responses. The `Max Retries` and `Initial Delay Retry (millisekunder)` settings control retries; defaults are five retries with waits of 1, 2, 4, 8, and 16 seconds between attempts. Other HTTP errors and exhausted retries use the existing download error and local-cache handling.
 
 ### Agent changes 2.X.Y compared with version 1.X.Y
 * Program area groups are not imported to connector space
