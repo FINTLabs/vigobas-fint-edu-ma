@@ -24,7 +24,6 @@ using FINT.Model.Resource;
 using FINT.Model.Utdanning.Basisklasser;
 using FINT.Model.Utdanning.Elev;
 using FINT.Model.Utdanning.Utdanningsprogram;
-using FINT.Model.Utdanning.Vurdering;
 using HalClient.Net;
 using HalClient.Net.Parser;
 using Duende.IdentityModel;
@@ -35,11 +34,10 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Web.Http;
 using System.Threading.Tasks;
 using Vigo.Bas.ManagementAgent.Log;
 using VigoBAS.FINT.Edu.Utilities;
@@ -244,16 +242,16 @@ namespace VigoBAS.FINT.Edu
             // Configuration validation
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             ParameterValidationResult myResults = new ParameterValidationResult();
-            var TokenResult = TokenResponseHelper(configParameters);
+            var tokenResult = TokenResponseHelper(configParameters);
 
-            if (TokenResult.HttpStatusCode == HttpStatusCode.OK)
+            if (tokenResult.HttpStatusCode == HttpStatusCode.OK)
             {
                 myResults.Code = ParameterValidationResultCode.Success;
             }
             else
             {
                 myResults.Code = ParameterValidationResultCode.Failure;
-                myResults.ErrorMessage = TokenResult.ErrorDescription;
+                myResults.ErrorMessage = tokenResult.ErrorDescription;
             }
 
             return myResults;
@@ -491,10 +489,10 @@ namespace VigoBAS.FINT.Edu
             string[] examCategoriesToImportList = (string.IsNullOrEmpty(examCategoriesToImport)) ? null : examCategoriesToImport.Split(',');
 
             string examgroupsVisibleFromDateValue = (string.IsNullOrEmpty(_importConfigParameters[Param.examgroupsVisibleFromDate].Value)) ? zeroDate : _importConfigParameters[Param.examgroupsVisibleFromDate].Value;
-            DateTime examgroupsVisibleFromDate = DateTime.Parse(examgroupsVisibleFromDateValue);
+            DateTime examgroupsVisibleFromDate = DateTime.Parse(examgroupsVisibleFromDateValue, CultureInfo.InvariantCulture);
 
             string examgroupsVisibleToDateValue = (string.IsNullOrEmpty(_importConfigParameters[Param.examgroupsVisibleToDate].Value)) ? infinityDate : _importConfigParameters[Param.examgroupsVisibleToDate].Value;
-            DateTime examgroupsVisibleToDate = DateTime.Parse(examgroupsVisibleToDateValue).AddDays(1);
+            DateTime examgroupsVisibleToDate = DateTime.Parse(examgroupsVisibleToDateValue, CultureInfo.InvariantCulture).AddDays(1);
 
             var examGroupsIsVisible = examCategoriesToImportList != null && ExamgroupsShouldBeVisible(examgroupsVisibleFromDate, examgroupsVisibleToDate);
 
@@ -684,7 +682,7 @@ namespace VigoBAS.FINT.Edu
                         {
                             Logger.Log.ErrorFormat("Duplicate systemid {0} in elev items. Something is wrong in source system", systemIdUri);
                         }
-                            break;
+                        break;
                     }
                     case FintValue.utdanningElevElevforholdUri:
                     {
@@ -739,7 +737,7 @@ namespace VigoBAS.FINT.Edu
                     }
                     case FintValue.utdanningElevKontaktlarergruppeMedlemskapUri:
                     {
-                        AddValidMembership(uriKey, resourceDict, daysBeforeStudentStarts, daysBeforeStudentEnds, isExamGroupMembership, ResourceLink.contactTeacherGroup, ref _contactGroupAndValidStudentRelationships);;
+                        AddValidMembership(uriKey, resourceDict, daysBeforeStudentStarts, daysBeforeStudentEnds, isExamGroupMembership, ResourceLink.contactTeacherGroup, ref _contactGroupAndValidStudentRelationships);
                             break;
                     }
                     case FintValue.utdanningTimeplanUndervisningsgruppeMedlemskapUri:
@@ -1045,7 +1043,7 @@ namespace VigoBAS.FINT.Edu
                                 if (gruppeDict.TryGetValue(groupUri, out IEmbeddedResourceObject groupData))
                                 {
                                     // importNoDaysAhead, examgroupsVisibleFromDate, examgroupsVisibleToDate,
-                                    HandleGroup(groupLink, groupUri, schoolUri, organisasjonIdUri, groupData, null, ref levelGroupDictionary, ref ssnToSystemId, ref importedObjectsDict, ref groupPeriodDict); ;
+                                    HandleGroup(groupLink, groupUri, schoolUri, organisasjonIdUri, groupData, null, ref levelGroupDictionary, ref ssnToSystemId, ref importedObjectsDict, ref groupPeriodDict);
                                 }
                             }
                         }
@@ -1207,16 +1205,16 @@ namespace VigoBAS.FINT.Edu
                             {
                                 var schoolresourceLinks = schoolResourceData.Links;
 
-                                bool isTeacher;
-
-                                if (schoolresourceLinks.TryGetValue(ResourceLink.teachingRelationship, out IEnumerable<ILinkObject> dummyValue))
-                                {
-                                    isTeacher = true;
-                                }
-                                else
-                                {
-                                    isTeacher = false;
-                                }
+                                // bool isTeacher;
+                                //
+                                // if (schoolresourceLinks.TryGetValue(ResourceLink.teachingRelationship, out IEnumerable<ILinkObject> dummyValue))
+                                // {
+                                //     isTeacher = true;
+                                // }
+                                // else
+                                // {
+                                //     isTeacher = false;
+                                // }
                                 if (schoolresourceLinks.TryGetValue(ResourceLink.personalResource, out IEnumerable<ILinkObject> personalResourceLink))
                                 {
                                     var schoolOrganizationElementUri = eduOrgUnit.SkoleOrganisasjonselement;
@@ -2217,7 +2215,7 @@ namespace VigoBAS.FINT.Edu
                                 groupState.TryGetValue(FintAttribute.eksamensdato, out IStateValue eksamensdatoValue))
                             {                                
                                 examCategory = GetIdValueFromLink(eksamensformLink);
-                                examDate = DateTime.Parse(eksamensdatoValue.Value);
+                                examDate = DateTime.Parse(eksamensdatoValue.Value, CultureInfo.InvariantCulture);
                                 group = EksamensgruppeFactory.Create(groupState);
                                 
                             }

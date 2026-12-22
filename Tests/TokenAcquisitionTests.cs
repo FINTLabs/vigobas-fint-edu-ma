@@ -1,7 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -14,14 +12,8 @@ namespace VigoBAS.FINT.Edu.Tests
     [TestClass]
     public class TokenAcquisitionTests
     {
-        [AssemblyInitialize]
-        public static void InitializeAssembly(TestContext _)
-        {
-            AppDomain.CurrentDomain.AssemblyResolve += ResolveFromPackagesFolder;
-        }
-
         [TestMethod]
-        public void GetBearenToken_CallsTokenEndpoint_WhenTokenEndpointReturnsSuccessPayload()
+        public void GetBearenToken_ReturnsAccessToken_WhenTokenEndpointReturnsSuccessPayload()
         {
             using (var endpoint = new SingleRequestTokenEndpoint(
                 HttpStatusCode.OK,
@@ -38,7 +30,7 @@ namespace VigoBAS.FINT.Edu.Tests
                     "scope-a scope-b");
 
                 Assert.AreEqual(1, endpoint.RequestCount);
-                Assert.IsNull(token);
+                Assert.AreEqual("token-123", token);
             }
         }
 
@@ -85,30 +77,6 @@ namespace VigoBAS.FINT.Edu.Tests
                 password,
                 scope
             });
-        }
-
-        private static Assembly ResolveFromPackagesFolder(object sender, ResolveEventArgs args)
-        {
-            var requestedName = new AssemblyName(args.Name).Name;
-            var packageRelativePaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                ["System.Text.Json"] = "packages\\System.Text.Json.11.0.1\\lib\\net462\\System.Text.Json.dll",
-                ["System.Text.Encodings.Web"] = "packages\\System.Text.Encodings.Web.11.0.1\\lib\\net462\\System.Text.Encodings.Web.dll",
-                ["Microsoft.Bcl.AsyncInterfaces"] = "packages\\Microsoft.Bcl.AsyncInterfaces.11.0.1\\lib\\net462\\Microsoft.Bcl.AsyncInterfaces.dll",
-                ["System.Memory"] = "packages\\System.Memory.4.6.3\\lib\\net462\\System.Memory.dll",
-                ["System.Buffers"] = "packages\\System.Buffers.4.6.1\\lib\\net462\\System.Buffers.dll",
-                ["System.Runtime.CompilerServices.Unsafe"] = "packages\\System.Runtime.CompilerServices.Unsafe.6.1.2\\lib\\net462\\System.Runtime.CompilerServices.Unsafe.dll"
-            };
-
-            if (!packageRelativePaths.TryGetValue(requestedName, out var relativePath))
-            {
-                return null;
-            }
-
-            var repositoryRoot = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", ".."));
-            var assemblyPath = Path.Combine(repositoryRoot, relativePath);
-
-            return File.Exists(assemblyPath) ? Assembly.LoadFrom(assemblyPath) : null;
         }
 
         private sealed class SingleRequestTokenEndpoint : IDisposable

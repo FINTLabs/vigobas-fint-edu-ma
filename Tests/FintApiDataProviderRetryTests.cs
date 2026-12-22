@@ -14,7 +14,7 @@ namespace VigoBAS.FINT.Edu.Tests
     {
         private static readonly Uri RequestUri = new Uri("https://example.test/resources");
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow(408)]
         [DataRow(429)]
         [DataRow(500)]
@@ -39,7 +39,7 @@ namespace VigoBAS.FINT.Edu.Tests
             }
         }
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow(400)]
         [DataRow(401)]
         [DataRow(404)]
@@ -60,7 +60,7 @@ namespace VigoBAS.FINT.Edu.Tests
             }
         }
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow("http")]
         [DataRow("timeout")]
         [DataRow("web")]
@@ -105,7 +105,7 @@ namespace VigoBAS.FINT.Edu.Tests
             }
         }
 
-        [DataTestMethod]
+        [TestMethod]
         [DataRow("http")]
         [DataRow("timeout")]
         [DataRow("web")]

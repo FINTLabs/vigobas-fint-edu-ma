@@ -6,6 +6,15 @@ Management Agent for Microsoft Identity Manager (MIM). Syncs educational data wi
 
 Version 1.7.0 is the first public versjon. For older versions see: https://vigobas.vigoiks.no/VigoBAS/systemdokumentasjon/releasenotes/ 
 
+## .NET Framework requirements
+
+Build with the .NET Framework 4.8.1 Developer Pack and run on a MIM Synchronization Service host with .NET Framework 4.8.1 and current Windows servicing updates. Check the compatibility of your MIM version and Windows Server version. [Supported MIM platforms](https://learn.microsoft.com/microsoft-identity-manager/microsoft-identity-manager-2016-supported-platforms) · [Supported .NET Framework versions on Windows](https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server)
+
+Use [ConfigRuntime.xml](Config/ConfigRuntime.xml) to merge the assembly redirects into the existing `<runtime><assemblyBinding>` section of `miiserver.exe.config` under `Synchronization Service\Bin`. Check the installed `Microsoft.MetadirectoryServicesEx` assembly version and any redirects shared with other management agents before applying the changes.
+
+## FINT import
+
+FINT import page downloads retry transient network failures, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 responses. The `Max Retries` and `Initial Delay Retry (millisekunder)` settings control retries; defaults are five retries with waits of 1, 2, 4, 8, and 16 seconds between attempts. Other HTTP errors and exhausted retries use the existing download error and local-cache handling.
 
 ### Agent changes 2.X.Y compared with version 1.X.Y
 * Program area groups are not imported to connector space
@@ -15,10 +24,6 @@ Version 1.7.0 is the first public versjon. For older versions see: https://vigob
   * EduStudentRelationship.ElevforholdBasisgruppeRef -> EduStudentRelationship.ElevforholdKlasseRef
   * EduGroup.GruppeBasisgruppeListe -> EduGroup.GruppeKlasseListe
  
-### Redirection of assembly versions
-It may be neseccary to do redirects of assembly(dll) versions. This is done in the miiserver.exe.config file located in the \Synchronization Service\Bin folder. 
-A list of redirects is located here: https://github.com/FINTLabs/vigobas-fint-edu-ma/blob/master/Config/ConfigRuntime.xml
-
 ## Version 2.1.0-RC1
 Released on 2026-12-11
 * Support for paging and retry logic with exponential backoff on FINT import
