@@ -46,7 +46,7 @@ jobs:
         uses: microsoft/setup-msbuild@v1
         
       - name: Setup NuGet
-        uses: NuGet/setup-nuget@v3.1.0
+        uses: NuGet/setup-nuget@v4
         
       - name: Navigate to Workspace
         run: cd $GITHUB_WORKSPACE
